@@ -1,0 +1,21 @@
+{
+  "name": "demos",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.15.0" },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "bake:thaw": "node scenes/thaw/bake/index.js",
+    "test:thaw-gpu": "node scripts/thaw-budget.js"
+  },
+  "dependencies": {
+    "@aezakmi/library": "file:../aezakmi/library",
+    "aezakmi": "file:../aezakmi/engine"
+  },
+  "devDependencies": {
+    "@aezakmi/baker": "file:../aezakmi/baker",
+    "vite": "8.3.0"
+  }
+}

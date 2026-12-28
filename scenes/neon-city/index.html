@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Neon City</title>
+<style>
+*{box-sizing:border-box}html,body,main,canvas{margin:0;width:100%;height:100%;overflow:hidden}
+body{background:#0b0b13;color:#ede9db;font:14px/1.5 system-ui,sans-serif}
+canvas{display:block;touch-action:none;cursor:grab;outline:none}canvas:active{cursor:grabbing}
+#status{position:fixed;inset:47% 10% auto;text-align:center;letter-spacing:.08em;pointer-events:none}
+</style>
+<main aria-label="Neon City at dusk. Drag to move the camera. Press L or R for a door, W for the windstopper, Space for camera movement."></main>
+<div role="status" id="status">Neon City</div>
+<pre id="credits" hidden><!--credits--></pre>
+<script type="module" src="./src/main.js"></script>
+</html>

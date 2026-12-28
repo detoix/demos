@@ -1,0 +1,14 @@
+{
+  "name": "neon-city",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "vite", "build": "node build.js", "test": "npm run build && node verify.js" },
+  "dependencies": {
+    "aezakmi": "file:../../../aezakmi/engine",
+    "@aezakmi/library": "file:../../../aezakmi/library"
+  },
+  "devDependencies": {
+    "vite": "file:../../../aezakmi/node_modules/vite",
+    "playwright-core": "file:../../../aezakmi/node_modules/playwright-core"
+  }
+}

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+target/
+.vite/
+.wrangler/
+.env
+.env.*
+.dev.vars*
+*.log
+.DS_Store
+*.blend[0-9]*
+__pycache__/

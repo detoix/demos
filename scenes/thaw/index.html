@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<link rel="icon" href="data:,">
+	<title>Thaw · Aezakmi</title>
+	<style>
+		html, body, main, canvas { margin: 0; width: 100%; height: 100%; overflow: hidden; touch-action: none }
+		body { background: #b6cadd; color: #23313d; font: 16px system-ui }
+		canvas { display: block; cursor: pointer; outline: none }
+		output { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); text-align: center }
+	</style>
+</head>
+<body>
+	<main aria-label="Thaw. Click to look around with the mouse. Escape releases the cursor. WASD to walk, P for a guided walk, R to reset."></main>
+	<output>Loading the riverbank…</output>
+	<script type="module" src="./main.js"></script>
+</body>
+</html>
