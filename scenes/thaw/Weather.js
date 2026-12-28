@@ -118,7 +118,7 @@ fn skyRadianceWithClouds( ray: vec3f, includeSun: bool ) -> vec3f {
 	const disturbance = current( ctx );
 	const water = new Water( {
 		renderer, sky: { module: skyLight }, basin: { ...river, field, disturbance },
-		compiledPack: riverPack, surfaceDetail: false, fftSize: river.compiledProfile.fftSize,
+		compiledPack: riverPack, surfaceDetail: false,
 		refractionCandidates: groundMeshes, reflectionScale: .42,
 		optics: {
 			absorption: [ 1.53, .42, .47 ], scattering: [ .056, .20, .158 ],
