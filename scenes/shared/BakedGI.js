@@ -7,8 +7,8 @@ export async function loadBakedGI( renderer, bakedGI, { signal, initialTime, ini
 	if ( ! bakedGI?.manifestUrl ) return null;
 	try {
 
-		return await loadPackedGIScene( bakedGI.manifestUrl, {
-			lighting: renderer.lighting, gpu: renderer.gpu, signal,
+		return await loadPackedGIScene( renderer.lighting, bakedGI.manifestUrl, {
+			signal,
 			expectedInputId: bakedGI.expectedInputId ?? null,
 			initialTime, initialSunDir, initialWorldState: 0,
 			eagerDetails: !! ( bakedGI.required || bakedGI.eagerDetails ),

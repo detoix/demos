@@ -11,8 +11,8 @@ export async function addForest( ctx ) {
 		placements: stand, bakedCellHierarchies: gardenTreeCellHierarchies( pack ),
 		packURL: './' + treeAsset, assetRoot: './', cellSize: standCellSize, invisibleBudget: 1, shadowRange: 78,
 	} );
-	const canopy = installCanopyOcclusion( {
-		trees: field.instances.filter( plant => spruceType( plant.type ) ), lighting: renderer.lighting,
+	const canopy = installCanopyOcclusion( renderer.lighting, {
+		trees: field.instances.filter( plant => spruceType( plant.type ) ),
 		floor: .55, bake: { cell: .75, crownBase: .16, crownDepth: 2.45, nearRadius: 1.6, wideRadius: 5.5 },
 	} );
 	function aboveWater( mesh ) {
