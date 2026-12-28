@@ -2,7 +2,7 @@ import { Renderer } from 'aezakmi/app';
 import { CAPTURE, CubeCapture, createCubeSkyPass, PlanarReflectionCapture } from 'aezakmi/captures';
 import { PlaneGeometry } from 'aezakmi/geometry';
 import { Vector3 } from 'aezakmi/math';
-import { LocalLights } from 'aezakmi/rendering';
+import { LAYERS, LocalLights } from 'aezakmi/rendering';
 import { Mesh, Scene } from 'aezakmi/scene';
 import credits from '../CREDITS.md?raw';
 import { generateMipmaps } from 'aezakmi/webgpu';
@@ -18,7 +18,7 @@ const events = new AbortController();
 const { signal } = events;
 const disposables = new Set();
 function own( item ) { disposables.add( item ); return item; }
-let renderer, road, lights, car, cube, background, mirror, detail, captured = false;
+let renderer, road, lights, car, mirror;
 const pose = { angle: 0.808, height: 1.43, distance: 6.54, drift: 0 };
 let playing = !matchMedia( '(prefers-reduced-motion: reduce)' ).matches && !debug;
 
@@ -35,15 +35,6 @@ function update( dt ) {
 	if ( playing ) pose.drift += dt * Math.PI / 10;
 	frameCamera();
 	if ( car.update( dt ) ) mirror.dirty = true;
-}
-function capture() {
-	const precompile = renderer.meshRenderer.precompiling;
-	if ( ! captured ) {
-		if ( ! precompile ) generateMipmaps( detail );
-		cube.record( { background, precompile } );
-		captured = ! precompile;
-	}
-	mirror.render();
 }
 
 function controls() {
@@ -88,7 +79,7 @@ async function start() {
 			params: { photoContrast: 1.035, photoSaturation: 1.07, bloom: 0.078, vignette: 0.26, grain: 0.006 },
 			ao: { radius: 0.68, thickness: 0.53 },
 		},
-		hooks: { configure: view => { lights = own( new LocalLights( { lighting: view.lighting, frameBlock: view.frameBlock, allSources: true } ) ); }, update, capture },
+		hooks: { configure: view => { lights = own( new LocalLights( { lighting: view.lighting, frameBlock: view.frameBlock, allSources: true } ) ); }, update },
 	} );
 	await renderer.init( { signal } );
 	const { scene, camera, sky, frameBlock, sceneRenderer, meshRenderer, gpu } = renderer;
@@ -103,13 +94,15 @@ async function start() {
 	gpu.device.addEventListener( 'uncapturederror', e => console.error( e.error.message ), { signal } );
 	renderer.setSunDirection( new Vector3( 0.98, -0.025, -0.4 ).normalize() );
 	lights.daylight = 1; lights.strength = 0.43;
-	detail = own( await makeDetail( gpu ) );
+	const detail = own( await makeDetail( gpu ) );
+	generateMipmaps( detail );
 	const structure = viaduct( lights, detail );
 	scene.add( structure );
 	structure.traverse( m => { if ( m.isMesh ) { own( m.geometry ); own( m.material ); } } );
-	cube = own( new CubeCapture( { meshRenderer, scene, size: 256 } ) );
+	const background = createCubeSkyPass( { sky, frameBlock, gpu, label: 'Twilight' } );
+	const cube = own( new CubeCapture( { meshRenderer, scene, size: 256, layerMask: 1 << LAYERS.OPAQUE, background, once: true } ) );
 	const probe = cube.addProbe( { position: new Vector3( 0, 0.93, 0 ), far: 160, label: 'Street' } );
-	background = createCubeSkyPass( { sky, frameBlock, gpu, label: 'Twilight' } );
+	sceneRenderer.addCapture( cube );
 	car = own( await roadster( renderer, probe, lights ) );
 	// All sources are fixed, including the car lamps. Pack them once.
 	lights.update( camera, 0 );
@@ -117,8 +110,9 @@ async function start() {
 	const reflectionScene = new Scene().add( structure.clone(), car.reflection );
 	mirror = own( new PlanarReflectionCapture( {
 		scene: reflectionScene, camera, meshRenderer, sceneRenderer, surfaceY: 0, period: 0, cadence: renderer.mainView.cadence,
-		mips: true, depthStoreOp: 'discard', scale: 0.8, label: 'Road reflections',
+		mips: true, layerMask: 1 << LAYERS.OPAQUE, depthStoreOp: 'discard', scale: 0.8, label: 'Road reflections',
 	} ) );
+	sceneRenderer.addCapture( mirror );
 	road = own( wetAsphaltMaterial( { reflection: mirror, detail, wetness: 0.93, waterLevel: 0.45, dampRoughness: 0.3 } ) );
 	// Static contact under the parked tyres and sill, in the car's metre coordinates.
 	road.output = /* wgsl */`

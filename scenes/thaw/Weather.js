@@ -1,7 +1,7 @@
 import { SphereGeometry } from 'aezakmi/geometry';
 import { DataUtils } from 'aezakmi/math';
 import { Mesh } from 'aezakmi/scene';
-import { proceduralSurfaceModule, standard } from 'aezakmi/rendering';
+import { LAYERS, proceduralSurfaceModule, standard } from 'aezakmi/rendering';
 import { ShaderModule, Texture } from 'aezakmi/webgpu';
 import { Water } from 'aezakmi/water';
 import { horizon } from './Horizon.js';
@@ -119,7 +119,8 @@ fn skyRadianceWithClouds( ray: vec3f, includeSun: bool ) -> vec3f {
 	const water = new Water( {
 		renderer, sky: { module: skyLight }, basin: { ...river, field, disturbance },
 		compiledPack: riverPack, surfaceDetail: false,
-		refractionCandidates: groundMeshes, reflectionScale: .42,
+		reflection: { scale: .42, layerMask: 1 << LAYERS.OPAQUE },
+		refraction: { candidates: groundMeshes, layerMask: 1 << LAYERS.OPAQUE },
 		optics: {
 			absorption: [ 1.53, .42, .47 ], scattering: [ .056, .20, .158 ],
 			reflectionSoftening: 3.2, reflectionStrength: .86, capillaryStrength: 3.58, roughness: .06,
