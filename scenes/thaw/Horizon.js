@@ -2,10 +2,10 @@ import { loadImageTexture } from 'aezakmi/webgpu';
 
 // Cylindrical relief at optical infinity, looking down the valley towards
 // the Tatras. Sampling by view ray keeps this layer fixed during the walk.
-export async function horizon() {
+export async function horizon( gpu, signal ) {
 
 	const texture = await loadImageTexture( {
-		url: './ridges.png', label: 'Thaw · distant relief',
+		gpu, signal, url: './ridges.png', label: 'Thaw · distant relief',
 		mimeType: 'image/png', srgb: true, mips: false,
 	} );
 	const shader = /* wgsl */`

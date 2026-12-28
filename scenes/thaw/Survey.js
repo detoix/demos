@@ -1,6 +1,6 @@
 import { standTypes } from './WinterStand.js';
 import { brushTypes } from './WithyLayout.js';
-import { decodeCompiledVertexMesh } from 'aezakmi/geometry';
+import { decodeCompiledVertexMesh, takePackEntries } from 'aezakmi/geometry';
 import { decodeVegetationPlacements } from '@aezakmi/library/runtime';
 
 const k = Math.hypot( 1, .62 );
@@ -47,7 +47,8 @@ export function readSurvey( { along, across, elevations, cover } ) {
 
 export function readPack( pack ) {
 
-	const grid = decodeCompiledVertexMesh( pack.get( 'terrain/terrace' ) ).attributes;
+	const [ mesh, winter, withies ] = takePackEntries( pack, 'terrain/terrace', 'trees/winter', 'plants/withies' );
+	const grid = decodeCompiledVertexMesh( mesh ).attributes;
 	const values = grid.position.array;
 	let cols = 1;
 	while ( cols < grid.position.count && values[ cols * 3 + 2 ] === values[ 2 ] ) ++ cols;
@@ -57,8 +58,8 @@ export function readPack( pack ) {
 	const across = Float32Array.from( { length: rows }, ( _, i ) => values[ i * cols * 3 + 2 ] );
 	const elevations = Int16Array.from( cover, ( _, i ) => Math.round( 1000 * values[ i * 3 + 1 ] ) );
 
-	const { placements: stand } = decodeVegetationPlacements( pack.get( 'trees/winter' ), standTypes );
-	const { placements } = decodeVegetationPlacements( pack.get( 'plants/withies' ), brushTypes );
+	const { placements: stand } = decodeVegetationPlacements( winter, standTypes );
+	const { placements } = decodeVegetationPlacements( withies, brushTypes );
 	const brush = placements.map( ( { position: [ x, y, z ], height: h, type, tint: [ light ], yaw } ) =>
 		( { x, y, z, h, type, light, yaw, form: type.slice( 0, -1 ) } ) );
 	return { along, across, elevations, cover, stand, brush };

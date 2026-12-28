@@ -1,11 +1,11 @@
 import { assets } from './assets.js';
 import { CAPTURE, createCubemapSpecular } from 'aezakmi/captures';
 import { BufferAttribute, BufferGeometry } from 'aezakmi/geometry';
-import { decodeImage, parseGLB } from 'aezakmi/loaders/gltf';
+import { parseGLB } from 'aezakmi/loaders/gltf';
 import { Color, Quaternion, Vector3 } from 'aezakmi/math';
 import { LAYERS, physical } from 'aezakmi/rendering';
 import { Group, Mesh, StaticBatch } from 'aezakmi/scene';
-import { uploadDecodedImageTexture } from 'aezakmi/webgpu';
+import { loadImageTexture, readAsset } from 'aezakmi/webgpu';
 
 // Illuminate the reflector bowls behind the transparent lenses. The opaque
 // parts are visible in both the main view and the road's reflection.
@@ -46,14 +46,19 @@ function batchParts( root, parts ) {
 }
 
 // Blender's export: rigid meshes in metres, with clear coat, sheen and three colour textures.
-async function load( bytes, gpu ) {
+async function load( bytes, gpu, signal ) {
 	const gltf = parseGLB( bytes );
-	const textures = await Promise.all( gltf.textures.map( async ( { source } ) => {
-		const image = gltf.images[ source ];
-		return uploadDecodedImageTexture( {
-			gpu, image: await decodeImage( image.bytes, image.mimeType ), srgb: true, sampler: 'linearRepeat', label: 'Roadster ' + source,
-		} );
+	const results = await Promise.allSettled( gltf.textures.map( ( { source } ) => {
+		const { bytes, mimeType } = gltf.images[ source ];
+		return loadImageTexture( { gpu, signal, bytes, mimeType, srgb: true, sampler: 'linearRepeat', label: 'Roadster ' + source } );
 	} ) );
+	const failed = results.find( result => result.status === 'rejected' );
+	if ( failed || signal.aborted ) {
+		for ( const { value } of results ) value?.dispose();
+		signal.throwIfAborted();
+		throw failed.reason;
+	}
+	const textures = results.map( result => result.value );
 	const materials = gltf.materials.map( ( { name, alphaMode, doubleSided, pbrMetallicRoughness: pbr, extensions } ) => {
 		const [ r, g, b, opacity ] = pbr.baseColorFactor ?? [ 1, 1, 1, 1 ];
 		const coat = extensions.KHR_materials_clearcoat, sheen = extensions.KHR_materials_sheen;
@@ -103,10 +108,9 @@ function hinge( { duration, channels: [ { node, times, values } ] }, nodes ) {
 	};
 }
 
-export async function roadster( renderer, probe, lights ) {
-	const response = await fetch( assets.model );
-	if ( ! response.ok ) throw Error( 'Roadster model returned HTTP ' + response.status );
-	const { root, nodes, textures, materials: finishes, clips } = await load( await response.arrayBuffer(), renderer.gpu );
+export async function roadster( renderer, probe, lights, signal ) {
+	const bytes = await readAsset( assets.model, { signal } );
+	const { root, nodes, textures, materials: finishes, clips } = await load( bytes, renderer.gpu, signal );
 	const hinges = new Map( clips.map( clip => [ clip.name, hinge( clip, nodes ) ] ) );
 	const local = createCubemapSpecular( { texture: probe.texture, gpu: renderer.gpu, label: 'Paint reflections' } );
 	local.params.set( 'probeMix', 1 );
@@ -177,7 +181,7 @@ export async function roadster( renderer, probe, lights ) {
 			root.traverse( mesh => mesh.geometry?.dispose() );
 			reflection.traverse( mesh => mesh.geometry?.dispose() );
 			for ( const material of [ ...variants.values(), ...finishes ] ) material.dispose();
-			for ( const texture of textures ) texture.destroy();
+			for ( const texture of textures ) texture.dispose();
 			local.params.dispose();
 		},
 	};

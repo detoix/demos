@@ -8,7 +8,7 @@ const start = { position: [ 0, 0 ], target: [ 0, 2.38 - 20 * Math.tan( 4.7 * Mat
 
 function touch( canvas, input ) {
 
-	const fingers = new Map();
+	const fingers = new Map(), { signal } = input.abort;
 	canvas.addEventListener( 'pointerdown', e => {
 
 		input.touchActive = e.pointerType !== 'mouse';
@@ -16,13 +16,13 @@ function touch( canvas, input ) {
 		canvas.setPointerCapture( e.pointerId );
 		fingers.set( e.pointerId, { move: e.clientX < innerWidth * .42, x: e.clientX, y: e.clientY } );
 
-	} );
+	}, { signal } );
 	canvas.addEventListener( 'pointermove', e => {
 
 		const anchor = fingers.get( e.pointerId );
 		if ( ! anchor ) return;
 		const dx = e.clientX - anchor.x, dy = e.clientY - anchor.y;
-		if ( anchor.move ) input.setVirtualMove( dx / 59, -dy / 59 );
+		if ( anchor.move ) input.dragStick( dx, dy, 59 );
 		else {
 
 			input.addLook( dx * 1.65, dy * 1.65 );
@@ -31,13 +31,13 @@ function touch( canvas, input ) {
 
 		}
 
-	} );
+	}, { signal } );
 	canvas.addEventListener( 'lostpointercapture', e => {
 
 		if ( fingers.get( e.pointerId )?.move ) input.setVirtualMove( 0, 0 );
 		fingers.delete( e.pointerId );
 
-	} );
+	}, { signal } );
 
 }
 
@@ -105,8 +105,9 @@ export function walk( { renderer, height, toWorld, water, setTime, forest, timbe
 	}
 	function update( dt ) {
 
-		if ( input.hit( 'KeyR' ) ) return reset();
-		if ( input.hit( 'KeyP' ) ) {
+		const { reset: restart, play, step, manual } = input.guide();
+		if ( restart ) return reset();
+		if ( play ) {
 
 			if ( guided ) resume();
 			else {
@@ -117,12 +118,10 @@ export function walk( { renderer, height, toWorld, water, setTime, forest, timbe
 			}
 
 		}
-		const step = Number( input.down( 'BracketRight' ) ) - Number( input.down( 'BracketLeft' ) );
 		if ( step ) setTime( minutes = Math.min( 1030, Math.max( 410, minutes + step * dt * 48 ) ) );
 		if ( guided ) {
 
-			const move = input.movement();
-			if ( move.x || move.y || input.lookMoved ) resume();
+			if ( manual ) resume();
 			else {
 
 				guide( elapsed += dt );

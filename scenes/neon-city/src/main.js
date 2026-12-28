@@ -1,3 +1,4 @@
+import { keyBindings } from 'aezakmi/runtime';
 import { Renderer } from 'aezakmi/app';
 import { CAPTURE, CubeCapture, createCubeSkyPass, PlanarReflectionCapture } from 'aezakmi/captures';
 import { PlaneGeometry } from 'aezakmi/geometry';
@@ -5,7 +6,6 @@ import { Vector3 } from 'aezakmi/math';
 import { LAYERS, LocalLights } from 'aezakmi/rendering';
 import { Mesh, Scene } from 'aezakmi/scene';
 import credits from '../CREDITS.md?raw';
-import { generateMipmaps } from 'aezakmi/webgpu';
 import { wetAsphaltMaterial } from '@aezakmi/library/runtime';
 import { makeDetail } from './aggregate.js';
 import { roadster } from './roadster.js';
@@ -54,11 +54,12 @@ function controls() {
 	canvas.addEventListener( 'wheel', e => {
 		pose.distance = Math.min( 10, Math.max( 3.75, pose.distance * Math.exp( 0.00072 * e.deltaY ) ) );
 	}, { signal, passive: true } );
+	const shortcut = keyBindings( { play: 'Space', home: 'Home', 'Open.L': 'KeyL', 'Open.R': 'KeyR', 'Fold.Windstopper': 'KeyW' } );
 	window.addEventListener( 'keydown', e => {
-		if ( e.repeat || e.altKey || e.ctrlKey || e.metaKey ) return;
-		if ( e.code === 'Space' ) playing = !playing;
-		if ( e.code === 'Home' ) Object.assign( pose, { angle: 0.808, height: 1.43, distance: 6.54, drift: 0 } );
-		car.toggle( { KeyL: 'Open.L', KeyR: 'Open.R', KeyW: 'Fold.Windstopper' }[ e.code ] );
+		const action = shortcut( e );
+		if ( action === 'play' ) playing = !playing;
+		else if ( action === 'home' ) Object.assign( pose, { angle: 0.808, height: 1.43, distance: 6.54, drift: 0 } );
+		else if ( action ) car.toggle( action );
 	}, { signal } );
 }
 
@@ -94,8 +95,7 @@ async function start() {
 	gpu.device.addEventListener( 'uncapturederror', e => console.error( e.error.message ), { signal } );
 	renderer.setSunDirection( new Vector3( 0.98, -0.025, -0.4 ).normalize() );
 	lights.daylight = 1; lights.strength = 0.43;
-	const detail = own( await makeDetail( gpu ) );
-	generateMipmaps( detail );
+	const detail = own( await makeDetail( gpu, signal ) );
 	const structure = viaduct( lights, detail );
 	scene.add( structure );
 	structure.traverse( m => { if ( m.isMesh ) { own( m.geometry ); own( m.material ); } } );
@@ -103,7 +103,7 @@ async function start() {
 	const cube = own( new CubeCapture( { meshRenderer, scene, size: 256, layerMask: 1 << LAYERS.OPAQUE, background, once: true } ) );
 	const probe = cube.addProbe( { position: new Vector3( 0, 0.93, 0 ), far: 160, label: 'Street' } );
 	sceneRenderer.addCapture( cube );
-	car = own( await roadster( renderer, probe, lights ) );
+	car = own( await roadster( renderer, probe, lights, signal ) );
 	// All sources are fixed, including the car lamps. Pack them once.
 	lights.update( camera, 0 );
 	// The two views share the street's geometry and materials.

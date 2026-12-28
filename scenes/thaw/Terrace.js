@@ -1,8 +1,8 @@
-import { decodeVisibilityPage, installCompiledGeometryPack, loadCompiledGeometryPack } from 'aezakmi/geometry';
+import { decodeVisibilityPage, installCompiledGeometryPack, loadCompiledGeometryPack, takePackEntries } from 'aezakmi/geometry';
 import { RIVER_ASSET, gravelSize } from './River.js';
 import { bankMesh } from './Bank.js';
 import { floorGrid } from './GroundLayout.js';
-import { generateMipmaps, Texture } from 'aezakmi/webgpu';
+import { uploadDecodedImageTexture } from 'aezakmi/webgpu';
 import { proceduralSurfaceModule, standard } from 'aezakmi/rendering';
 import { groundDetailTexture, loadGardenTurf } from '@aezakmi/library/runtime';
 import { readSurvey, readPack } from './Survey.js';
@@ -16,9 +16,7 @@ export async function makeTerrace( renderer, signal ) {
 		loadGardenTurf( gpu, { signal } ),
 	] );
 	// Water expects only its two grids and their spatial indices.
-	const currentMap = riverPack.get( 'current' ), gravelMap = riverPack.get( 'gravel' );
-	riverPack.delete( 'current' );
-	riverPack.delete( 'gravel' );
+	const [ currentMap, gravelMap ] = takePackEntries( riverPack, 'current', 'gravel' );
 	const survey = readPack( pack );
 	const { stand, brush } = survey;
 	const groundMeshes = [];
@@ -47,17 +45,15 @@ export async function makeTerrace( renderer, signal ) {
 		// Adjacent bytes store ground visibility and snow loss at the same point.
 		const { width, height, data } = decodeVisibilityPage( pack.get( 'contacts' ) );
 		if ( width !== 2 * floorGrid.res || height !== floorGrid.res ) throw Error( 'Expected paired contact and snow loss channels' );
-		const shelter = new Texture( {
-			gpu, label: 'Ground visibility and snow loss', width: width / 2, height, format: 'rg8unorm', data, mips: true,
+		const shelter = uploadDecodedImageTexture( {
+			gpu, signal, label: 'Ground visibility and snow loss', format: 'rg8unorm', image: { width: width / 2, height, data },
 		} );
-		generateMipmaps( shelter );
-		const shade = new Texture( { gpu, label: 'Pebble occlusion', width: size, height: size, format: 'r8unorm', data: mask, mips: true } );
-		generateMipmaps( shade );
-		const gravel = new Texture( {
-			gpu, label: 'Białka · gravel', width: gravelSize, height: gravelSize,
-			format: 'rgba8unorm-srgb', data: gravelMap, mips: true,
+		const shade = uploadDecodedImageTexture( {
+			gpu, signal, label: 'Pebble occlusion', format: 'r8unorm', image: { width: size, height: size, data: mask },
 		} );
-		generateMipmaps( gravel );
+		const gravel = uploadDecodedImageTexture( {
+			gpu, signal, label: 'Białka · gravel', srgb: true, image: { width: gravelSize, height: gravelSize, data: gravelMap },
+		} );
 		const material = standard( {
 			gpu, name: 'Silt and granular snow', side: 'double', shadowFilter: 'pcf', modules: [ proceduralSurfaceModule ],
 			textures: { ...turf, shelter, shade, gravel, grit: groundDetailTexture( gpu ) }, surface: ground,

@@ -1,7 +1,7 @@
 import { readCompiledBatches } from 'aezakmi/geometry';
 import { Mesh } from 'aezakmi/scene';
 import { standard } from 'aezakmi/rendering';
-import { disposeTextureSet, Texture } from 'aezakmi/webgpu';
+import { disposeTextureSet, uploadDecodedImageTexture } from 'aezakmi/webgpu';
 import { CAPTURE } from 'aezakmi/captures';
 import { groundDetailTexture, loadTextureSet, scannedSurface } from '@aezakmi/library/runtime';
 
@@ -9,7 +9,7 @@ export const WOOD_SCANS = [ 'wood_floor_deck', 'concrete_tiles' ];
 
 function finishes( gpu, visibility, boards, rock ) {
 
-	const aoMap = new Texture( { ...visibility, gpu, channel: 1, format: 'r8unorm', label: 'Thaw · timber contacts' } );
+	const aoMap = uploadDecodedImageTexture( { image: visibility, gpu, channel: 1, mips: false, lazy: true, format: 'r8unorm', label: 'Thaw · timber contacts' } );
 	const base = { gpu, vertexColors: true, shadowFilter: 'pcf', aoMap, aoMapIntensity: .91 };
 	// Preserve the linear colour of each plank, stone and splinter from Blender.
 	// The neutral scan supplies small-scale reflectance and relief.

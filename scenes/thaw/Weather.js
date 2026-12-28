@@ -2,7 +2,7 @@ import { SphereGeometry } from 'aezakmi/geometry';
 import { DataUtils } from 'aezakmi/math';
 import { Mesh } from 'aezakmi/scene';
 import { LAYERS, proceduralSurfaceModule, standard } from 'aezakmi/rendering';
-import { ShaderModule, Texture } from 'aezakmi/webgpu';
+import { ShaderModule, Texture, uploadDecodedImageTexture } from 'aezakmi/webgpu';
 import { Water } from 'aezakmi/water';
 import { horizon } from './Horizon.js';
 import { channel, river } from './River.js';
@@ -47,9 +47,9 @@ fn terrainSunShadowAt( P: vec3f ) -> f32 { return 1.; }`,
 function current( { gpu, toWorld, currentMap } ) {
 
 	const { width, height, start, near, density } = channel;
-	const texture = new Texture( {
-		gpu, label: 'Białka · streamlines and riffles', width, height,
-		format: 'rg8unorm', data: currentMap,
+	const texture = uploadDecodedImageTexture( {
+		gpu, label: 'Białka · streamlines and riffles', format: 'rg8unorm', mips: false, lazy: true,
+		image: { width, height, data: currentMap },
 	} );
 	const [ ux, uz ] = toWorld( 1, 0 );
 	const module = new ShaderModule( {
@@ -93,7 +93,7 @@ fn skyRadianceWithClouds( ray: vec3f, includeSun: bool ) -> vec3f {
 	return skyReflectionRadiance( ray );
 }`,
 	} );
-	const relief = await horizon();
+	const relief = await horizon( gpu, ctx.signal );
 	const overcast = standard( {
 		textures: { ridges: relief.texture },
 		gpu, name: 'Stratus', side: 'back', lit: false, modules: [ proceduralSurfaceModule, skyLight ],

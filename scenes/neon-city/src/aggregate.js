@@ -1,5 +1,5 @@
 import { mulberry32 } from 'aezakmi/math';
-import { Texture } from 'aezakmi/webgpu';
+import { loadImagePixels, uploadDecodedImageTexture } from 'aezakmi/webgpu';
 import { assets } from './assets.js';
 
 const { albedo, normals } = assets;
@@ -25,18 +25,8 @@ function depressions( size ) {
 	return data;
 }
 
-async function unpack( src ) {
-	const image = new Image();
-	image.src = src;
-	await image.decode();
-	const canvas = new OffscreenCanvas( image.width, image.height );
-	const ctx = canvas.getContext( '2d' );
-	ctx.drawImage( image, 0, 0 );
-	return ctx.getImageData( 0, 0, image.width, image.height );
-}
-
-export async function makeDetail( gpu ) {
-	const [ base, normal ] = await Promise.all( [ unpack( albedo ), unpack( normals ) ] );
+export async function makeDetail( gpu, signal ) {
+	const [ base, normal ] = await Promise.all( [ albedo, normals ].map( url => loadImagePixels( { url, signal } ) ) );
 	const { width, height } = base, count = width * height;
 	const heightField = depressions( width );
 	const data = new Uint8ClampedArray( count * 4 );
@@ -53,5 +43,5 @@ export async function makeDetail( gpu ) {
 		const gain = [ 44, -44, 43, 41 ][ c ] / Math.sqrt( squares / count - mean * mean );
 		for ( let i = 0; i < count; i ++ ) data[ i * 4 + c ] = 127.5 + ( sample( i ) - mean ) * gain;
 	}
-	return new Texture( { gpu, width, height, mips: true, label: 'Pavement · aggregate and elevation', data: new Uint8Array( data.buffer ) } );
+	return uploadDecodedImageTexture( { gpu, signal, label: 'Pavement · aggregate and elevation', image: { width, height, data } } );
 }

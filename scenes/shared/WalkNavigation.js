@@ -93,8 +93,8 @@ export class WalkNavigation {
 		const { input, camera, velocity, walker } = this;
 		if ( ! this.flying ) return walker.update( dt );
 
-		const look = input.consumeLook(), move = input.movement();
-		const climb = Number( input.down( 'KeyE' ) || input.down( 'Space' ) ) - Number( input.down( 'KeyQ' ) );
+		const look = input.consumeLook(), move = input.flight();
+		const { climb, boosted } = move;
 		if ( this.guideFlight?.( dt, look.x || look.y || move.x || move.y || climb ) ) {
 
 			input.endFrame();
@@ -103,7 +103,7 @@ export class WalkNavigation {
 		}
 		this.yaw -= look.x * 0.0022;
 		this.pitch = clamp( this.pitch - look.y * 0.0022, -Math.PI / 2, Math.PI / 2 );
-		const p = camera.position, boosted = input.down( 'ShiftLeft' ) || input.down( 'ShiftRight' );
+		const p = camera.position;
 		const speed = ( boosted ? 4 : 1 ) * clamp( 10 + p.y * 0.29, 10, 78 );
 		const t = clamp( dt, 0, 0.1 ), k = 1 - Math.exp( -10 * t );
 		// In overhead mode WASD pans the map. Only the vertical controls
