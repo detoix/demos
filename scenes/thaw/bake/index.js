@@ -82,7 +82,10 @@ const terrace = new BufferGeometry().setAttribute( 'position', new Float32Buffer
 	.setAttribute( 'melt', new Float32BufferAttribute( cover, 1 ) );
 const vertexMeshes = new Map( [ [ 'terrain/terrace', encodeCompiledVertexMesh( terrace ) ] ] );
 const cellLayouts = new Map(), groups = [ bankMesh( grid ) ];
-const waterline = bakeStones( readSurvey( grid ), { vertexMeshes, cellLayouts, groups } );
+const { waterline, contact, placementCollection } = bakeStones( readSurvey( grid ) );
+await buildGeometryPacks( [ {
+	output: join( scene, 'public/stones.aezp' ), compression: 'gzip', readSource: () => ( { placementCollection } ),
+} ], { check } );
 bakeBrush( brush, shootsByType, vertexMeshes, cellLayouts );
 const wood = compileBlenderBatches( { wood: join( scene, 'authoring/wood.blend' ) } );
 const trees = await bakeWinter( stand, cellLayouts, check );
@@ -93,6 +96,7 @@ for ( const [ id, mesh ] of wood.vertexMeshes ) vertexMeshes.set( id, mesh );
 const { meshes: timber, boxes } = readCompiledBatches( new Map( [ ...wood.sceneData, ...wood.vertexMeshes, ...wood.visibilityPages ] ), 'wood' );
 const lightSource = prepareLight( { ...readSurvey( grid ), stand, brush, timber, boxes, models, shootsByType } );
 // Store visibility and snow loss together for a single RG8 lookup.
+wood.visibilityPages.set( 'pebble-contact', contact );
 wood.visibilityPages.set( 'contacts', encodeVisibilityPage( lightSource.contacts, 2 * floorGrid.res, floorGrid.res ) );
 await buildGeometryPacks( [ {
 	output: join( scene, 'public/terrace.aezp' ), compression: 'gzip', readSource: () => ( { ...wood, groups, vertexMeshes, vegetationPlacements, cellLayouts } ),

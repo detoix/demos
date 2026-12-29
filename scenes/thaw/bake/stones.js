@@ -1,8 +1,7 @@
-import { BufferGeometry, Float32BufferAttribute, encodeCompiledVertexMesh } from 'aezakmi/geometry';
-import { Color, Vector3 } from 'aezakmi/math';
-import { Mesh } from 'aezakmi/scene';
+import { BufferGeometry, Float32BufferAttribute } from 'aezakmi/geometry';
+import { Color, Matrix4, Vector3 } from 'aezakmi/math';
+import { encodeVisibilityPage } from '@aezakmi/baker';
 import { river } from '../River.js';
-import { bakeCells } from './cells.js';
 
 // Solina's ford palette with darker shale, reddish sandstone and cool quartz.
 const minerals = [
@@ -53,7 +52,7 @@ function cobble( variant, sides, rings ) {
 }
 
 // Intersect the actual stone with still water using the instance transform
-// from Stones.js. Each shared edge is visited once in the ascending direction.
+// from the placement bake. Each shared edge is visited once in the ascending direction.
 function waterlinePoints( geometry, x, y, z, radius, rise, depth, c, s, toRiver, points ) {
 
 	const level = ( river.surfaceY - y ) / rise;
@@ -73,9 +72,9 @@ function waterlinePoints( geometry, x, y, z, radius, rise, depth, c, s, toRiver,
 
 }
 
-export function bakeStones( { height, toWorld, toRiver, rand, snow }, pack ) {
+export function bakeStones( { height, toWorld, toRiver, rand, snow } ) {
 
-	const { groups, vertexMeshes } = pack;
+	const tables = [];
 	const bounds = [], fine = [], waterline = [], point = new Vector3();
 
 	for ( const [ variant, { crown } ] of profiles.entries() ) {
@@ -87,12 +86,7 @@ export function bakeStones( { height, toWorld, toRiver, rand, snow }, pack ) {
 			cobble( variant, 5, [ [ 1.21, -.25 ] ] ),
 		];
 		let radius = 0;
-		for ( const [ level, geometry ] of levels.entries() ) {
-
-			const mesh = new Mesh( geometry, { transparent: false } );
-			mesh.name = 'cobble-' + variant + '-' + level;
-			groups.push( mesh );
-			vertexMeshes.set( 'source/' + mesh.name, encodeCompiledVertexMesh( geometry ) );
+		for ( const geometry of levels ) {
 
 			// The same sphere must cover both draws during a detail transition.
 			const positions = geometry.attributes.position;
@@ -100,13 +94,39 @@ export function bakeStones( { height, toWorld, toRiver, rand, snow }, pack ) {
 				radius = Math.max( radius, point.fromArray( positions.array, 3 * i ).length() );
 
 		}
+		const errors = [ 0, 2 / 42, 2 / 19, 2 / 9.5 ];
+		tables.push( {
+			material: 'mineral', levels: levels.map( ( geometry, i ) => ( { geometry, error: errors[ i ] } ) ),
+			ids: [], matrices: [], mineral: [],
+		} );
 		bounds.push( radius );
 		fine.push( levels[ 0 ] );
 
 	}
 
 	const random = rand( 1965 );
-	const spheres = [], sizes = [], prototypes = [], extents = [], pose = [], mineralsAt = [];
+	const size = 2048, mask = new Uint8Array( size * size ).fill( 255 );
+	function stamp( x, z, rx, rz, strength ) {
+
+		const u = ( x + 24 ) * 32, v = ( z + 44 ) * 32;
+		const a = rx * 64, b = rz * 64;
+		for ( let j = Math.max( 0, Math.floor( v - b ) ); j < Math.min( size, v + b ); ++ j ) {
+
+			const dy = ( j + .5 - v ) / b;
+			for ( let i = Math.max( 0, Math.floor( u - a ) ); i < Math.min( size, u + a ); ++ i ) {
+
+				const dx = ( i + .5 - u ) / a, f = Math.max( 0, 1 - dx * dx - dy * dy );
+				const p = j * size + i;
+				mask[ p ] = Math.min( mask[ p ], 255 * ( 1 - strength * f * f ) );
+
+			}
+
+		}
+
+	}
+
+	const matrix = new Matrix4();
+	let identity = 0;
 	function drop( x, z, radius, cover, tint, shade = 1 ) {
 
 		const floor = height( x, z );
@@ -117,12 +137,14 @@ export function bakeStones( { height, toWorld, toRiver, rand, snow }, pack ) {
 		const light = shade * ( .69 + random() * .52 );
 		const buried = Math.min( .83, .035 + random() ** 2 * .51 + .49 * cover );
 		const y = floor - buried * rise, c = Math.cos( yaw ), s = Math.sin( yaw );
-		spheres.push( x, y, z, bounds[ variant ] * Math.max( radius, depth, rise ) );
-		sizes.push( 2 * radius );
-		prototypes.push( variant );
-		extents.push( radius, rise, depth );
-		pose.push( c, s, .69 - cover * .3 );
-		mineralsAt.push( tint.r * light, tint.g * light, tint.b * light, buried );
+		// Match the original f32 survey and use the exact same footprint for the contact mask.
+		const [ px, py, pz, w, h, d, co, si, shadeAt ] = [ x, y, z, radius, rise, depth, c, s, .69 - cover * .3 ].map( Math.fround );
+		const table = tables[ variant ];
+		table.ids.push( 'stone-' + identity ++ );
+		matrix.set( co * w, 0, -si * d, px, 0, h, 0, py, si * w, 0, co * d, pz, 0, 0, 0, 1 );
+		matrix.toArray( table.matrices, table.matrices.length );
+		table.mineral.push( tint.r * light, tint.g * light, tint.b * light, buried );
+		stamp( px, pz, Math.hypot( co * w, si * d ), Math.hypot( si * w, co * d ), shadeAt );
 		if ( y + rise > river.surfaceY && y - bounds[ variant ] * rise < river.surfaceY )
 			waterlinePoints( fine[ variant ], x, y, z, radius, rise, depth, c, s, toRiver, waterline );
 
@@ -224,14 +246,12 @@ export function bakeStones( { height, toWorld, toRiver, rand, snow }, pack ) {
 
 	}
 
-	bakeCells( 'stones', {
-		spheres, prototypes, sizes,
-		attributes: {
-			extent: new Float32BufferAttribute( extents, 3 ),
-			pose: new Float32BufferAttribute( pose, 3 ),
-			mineral: new Float32BufferAttribute( mineralsAt, 4 ),
-		},
-	}, 4, pack );
-	return waterline;
+	const prototypes = tables.map( ( { ids, material, levels, matrices, mineral } ) => ( {
+		ids, material, levels, matrices: new Float32Array( matrices ), attributes: { mineral: new Float32Array( mineral ) },
+	} ) );
+	return {
+		waterline, contact: encodeVisibilityPage( mask, size, size ),
+		placementCollection: { prototypes, cellSize: 4, maxDistance: 43, maxDetailHeight: 1080 },
+	};
 
 }

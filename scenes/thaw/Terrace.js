@@ -20,26 +20,6 @@ export async function makeTerrace( renderer, signal ) {
 	const survey = readPack( pack );
 	const { stand, brush } = survey;
 	const groundMeshes = [];
-	const size = 2048, mask = new Uint8Array( size * size ).fill( 255 );
-	function stamp( x, z, rx, rz, strength ) {
-
-		const u = ( x + 24 ) * 32, v = ( z + 44 ) * 32;
-		const a = rx * 64, b = rz * 64;
-		for ( let j = Math.max( 0, Math.floor( v - b ) ); j < Math.min( size, v + b ); ++ j ) {
-
-			const dy = ( j + .5 - v ) / b;
-			for ( let i = Math.max( 0, Math.floor( u - a ) ); i < Math.min( size, u + a ); ++ i ) {
-
-				const dx = ( i + .5 - u ) / a, f = Math.max( 0, 1 - dx * dx - dy * dy );
-				const p = j * size + i;
-				mask[ p ] = Math.min( mask[ p ], 255 * ( 1 - strength * f * f ) );
-
-			}
-
-		}
-
-	}
-
 	function build() {
 
 		// Adjacent bytes store ground visibility and snow loss at the same point.
@@ -49,7 +29,7 @@ export async function makeTerrace( renderer, signal ) {
 			gpu, signal, label: 'Ground visibility and snow loss', format: 'rg8unorm', image: { width: width / 2, height, data },
 		} );
 		const shade = uploadDecodedImageTexture( {
-			gpu, signal, label: 'Pebble occlusion', format: 'r8unorm', image: { width: size, height: size, data: mask },
+			gpu, signal, label: 'Pebble occlusion', format: 'r8unorm', image: decodeVisibilityPage( pack.get( 'pebble-contact' ) ),
 		} );
 		const gravel = uploadDecodedImageTexture( {
 			gpu, signal, label: 'Białka · gravel', srgb: true, image: { width: gravelSize, height: gravelSize, data: gravelMap },
@@ -71,7 +51,7 @@ export async function makeTerrace( renderer, signal ) {
 		for ( const mesh of groundMeshes ) scene.add( mesh );
 
 	}
-	return { ...readSurvey( survey ), stand, brush, renderer, scene, gpu, pack, riverPack, currentMap, stamp, build, groundMeshes, signal };
+	return { ...readSurvey( survey ), stand, brush, renderer, scene, gpu, pack, riverPack, currentMap, build, groundMeshes, signal };
 
 }
 

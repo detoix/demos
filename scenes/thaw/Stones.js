@@ -1,8 +1,5 @@
-import { decodeCompiledVertexMesh } from 'aezakmi/geometry';
-import { Matrix4 } from 'aezakmi/math';
-import { PlacementSet, releaseSceneCell } from 'aezakmi/scene';
+import { releaseSceneCell } from 'aezakmi/scene';
 import { proceduralSurfaceModule, standard } from 'aezakmi/rendering';
-import { detailLimits, readCells } from './Cells.js';
 
 function mineralSurface( gpu ) {
 
@@ -35,62 +32,25 @@ function mineralSurface( gpu ) {
 
 }
 
-export function addStones( { gpu, scene, pack, stamp, signal } ) {
+export async function addStones( { gpu, scene, renderer, signal } ) {
 
-	const { cells, spheres, prototypes, attributes: { extent, pose, mineral } } = readCells( pack, 'stones' );
-	const material = mineralSurface( gpu ), matrix = new Matrix4();
-	const variants = new Map(), sets = [];
-	// Keep the baked spatial order within each shared prototype.
-	for ( const { ids } of cells ) for ( const id of ids ) {
-
-		const variant = prototypes[ id ];
-		if ( ! variants.has( variant ) ) variants.set( variant, [] );
-		variants.get( variant ).push( id );
-
-	}
-	function dispose() {
-
-		for ( const set of sets ) releaseSceneCell( set );
-		material.dispose();
-
-	}
+	const mineral = mineralSurface( gpu );
 	try {
 
-		for ( const [ variant, rows ] of variants ) {
+		const bank = await renderer.assets.loadPlacements( './stones.aezp', { materials: { mineral }, signal } );
+		bank.name = 'Thaw · cobbles';
+		scene.add( bank );
+		signal.addEventListener( 'abort', () => {
 
-			const matrices = new Float32Array( 16 * rows.length ), colours = new Float32Array( 4 * rows.length );
-			const ids = rows.map( ( id, i ) => {
+			releaseSceneCell( bank );
+			mineral.dispose();
 
-				const x = spheres[ 4 * id ], y = spheres[ 4 * id + 1 ], z = spheres[ 4 * id + 2 ];
-				const width = extent.getX( id ), height = extent.getY( id ), depth = extent.getZ( id );
-				const c = pose.getX( id ), s = pose.getY( id );
-				matrix.set( c * width, 0, -s * depth, x, 0, height, 0, y, s * width, 0, c * depth, z, 0, 0, 0, 1 );
-				matrix.toArray( matrices, 16 * i );
-				colours.set( mineral.array.subarray( 4 * id, 4 * id + 4 ), 4 * i );
-				stamp( x, z, Math.hypot( c * width, s * depth ), Math.hypot( s * width, c * depth ), pose.getZ( id ) );
-				return 'stone-' + id;
-
-			} );
-			// A cobble spans two local radii. Preserve the authored pixel
-			// bands as nominal local errors at a one-pixel view tolerance.
-			const levels = [ 0, 2 / 42, 2 / 19, 2 / 9.5 ].map( ( error, level ) => ( {
-				error, geometry: decodeCompiledVertexMesh( pack.get( 'source/cobble-' + variant + '-' + level ) ),
-			} ) );
-			const set = PlacementSet.fromLevels( levels, material, { ids, matrices, attributes: { mineral: colours } },
-				{ maxDistance: 43, maxDetailHeight: detailLimits.maxPixels } );
-			for ( const level of levels ) level.geometry.dispose();
-			set.name = 'Thaw · cobbles ' + variant;
-			sets.push( set );
-			scene.add( set );
-
-		}
-		signal.throwIfAborted();
-		signal.addEventListener( 'abort', dispose, { once: true } );
-		return sets;
+		}, { once: true } );
+		return bank;
 
 	} catch ( error ) {
 
-		dispose();
+		mineral.dispose();
 		throw error;
 
 	}

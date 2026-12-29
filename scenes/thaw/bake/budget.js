@@ -211,20 +211,19 @@ function checkHut( { nav, input, update, reset } ) {
 // affect the counters or disturb the timing probe.
 async function checkStones( { stones, renderer, guide } ) {
 
-	if ( stones.length !== 5 || stones.reduce( ( n, set ) => n + set.count, 0 ) !== 31299 )
+	if ( stones.count !== 31299 )
 		throw Error( 'Incomplete stone inventory' );
 	const pending = new Set( [ 'main', 'reflection' ] );
 	for ( let i = 0; i < 32 && pending.size; ++ i ) {
 
 		guide( i / 30 );
-		const requests = Array.from( pending, view => [ view, Promise.all( stones.map( set =>
-			renderer.inspectNextFrame( set, { view, pass: 'colour' } ) ) ) ] );
+		const requests = Array.from( pending, view => [ view, renderer.inspectNextFrame( stones, { view, pass: 'colour' } ) ] );
 		renderer.render( 1 / 30 );
 		for ( const [ view, work ] of requests ) {
 
-			const results = await work;
-			if ( results.some( r => r.draws > 4 ) ) throw Error( 'Split stone geometry in ' + view );
-			if ( results.some( r => r.instances > r.draws && r.fadingInstances ) ) pending.delete( view );
+			const { instances, draws, fadingInstances } = await work;
+			if ( draws > 5 * 4 ) throw Error( 'Split stone geometry in ' + view );
+			if ( instances > draws && fadingInstances ) pending.delete( view );
 
 		}
 

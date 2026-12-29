@@ -34,8 +34,7 @@ export async function openThaw( container ) {
 		loadBakedGI( renderer, { manifestUrl: './gi/manifest.json', required: true },
 			{ signal, initialTime: defaultTime, initialSunDir: daylight( defaultTime ) } ),
 	] );
-	ctx.stones = addStones( ctx );
-	await Promise.all( [ addForest( ctx ), addWood( ctx ) ] );
+	[ ctx.stones ] = await Promise.all( [ addStones( ctx ), addForest( ctx ), addWood( ctx ) ] );
 	addWithies( ctx );
 	ctx.build();
 	ctx.water = await addWeather( ctx );

@@ -9,7 +9,7 @@ export function sceneAssets() {
 	const maps = new Set( winterSpecies.flatMap( species => Object.values( winterMaps( species ) ) ) );
 	const scans = [ ...gardenFiles( TURF ), ...WOOD_SCANS.flatMap( textureSetFiles ) ];
 	return {
-		files: [ 'terrace.aezp', RIVER_ASSET, treeAsset, ...maps, 'ridges.png',
+		files: [ 'terrace.aezp', 'stones.aezp', RIVER_ASSET, treeAsset, ...maps, 'ridges.png',
 			'gi/manifest.json', 'gi/thaw-base.bin', 'gi/thaw-bar.bin', 'gi/thaw-hut.bin' ],
 		shared: [ GROUND_DETAIL, ...scans.map( file => 'textures/' + file ) ],
 	};
