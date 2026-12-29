@@ -136,7 +136,7 @@ function checkDraws( { scene, forest, water, renderer } ) {
 			for ( const [ name, row ] of results ) {
 
 				if ( row.main < 2 || row.reflection < 2 ) throw Error( 'Missing instanced main or water draws for ' + name );
-				if ( [ 'Thaw.stones', 'Thaw.grass', 'Thaw.brush' ].includes( name ) && !( row.fade && row.reflectedFade ) )
+				if ( [ 'Thaw.grass', 'Thaw.brush' ].includes( name ) && !( row.fade && row.reflectedFade ) )
 					throw Error( 'Missing LOD transitions for ' + name );
 
 			}
@@ -207,6 +207,32 @@ function checkHut( { nav, input, update, reset } ) {
 
 }
 
+// Sample the five public sets outside the benchmark so observation cannot
+// affect the counters or disturb the timing probe.
+async function checkStones( { stones, renderer, guide } ) {
+
+	if ( stones.length !== 5 || stones.reduce( ( n, set ) => n + set.count, 0 ) !== 31299 )
+		throw Error( 'Incomplete stone inventory' );
+	const pending = new Set( [ 'main', 'reflection' ] );
+	for ( let i = 0; i < 32 && pending.size; ++ i ) {
+
+		guide( i / 30 );
+		const requests = Array.from( pending, view => [ view, Promise.all( stones.map( set =>
+			renderer.inspectNextFrame( set, { view, pass: 'colour' } ) ) ) ] );
+		renderer.render( 1 / 30 );
+		for ( const [ view, work ] of requests ) {
+
+			const results = await work;
+			if ( results.some( r => r.draws > 4 ) ) throw Error( 'Split stone geometry in ' + view );
+			if ( results.some( r => r.instances > r.draws && r.fadingInstances ) ) pending.delete( view );
+
+		}
+
+	}
+	if ( pending.size ) throw Error( 'Missing instanced stone fades in ' + Array.from( pending ).join( ', ' ) );
+
+}
+
 export async function measure( container ) {
 
 	const app = await openThaw( container );
@@ -242,6 +268,7 @@ export async function measure( container ) {
 		},
 	} );
 	draws.verify();
+	await checkStones( app );
 	const rows = samples.map( ( sample, i ) => ( { view: poses[ i ][ 0 ], ...sceneTriangleCounts( sample ) } ) );
 	return { rows, fitted: draws.fitted };
 

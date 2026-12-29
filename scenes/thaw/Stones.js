@@ -1,31 +1,21 @@
-import { BufferAttribute, decodeCompiledGeometry, decodeCompiledVertexMesh } from 'aezakmi/geometry';
-import { InstanceBatch } from 'aezakmi/scene';
-import { lodFadeModule, proceduralSurfaceModule, standard } from 'aezakmi/rendering';
-import { readCells, installCells } from './Cells.js';
+import { decodeCompiledVertexMesh } from 'aezakmi/geometry';
+import { Matrix4 } from 'aezakmi/math';
+import { PlacementSet, releaseSceneCell } from 'aezakmi/scene';
+import { proceduralSurfaceModule, standard } from 'aezakmi/rendering';
+import { detailLimits, readCells } from './Cells.js';
 
-function mineralSurface( batch, fade ) {
+function mineralSurface( gpu ) {
 
-	const [ base, dimensions, colour ] = batch.record( 'id' );
 	return standard( {
-		gpu: batch.gpu, name: fade ? 'Thaw · stone transitions' : 'Thaw · stones', roughness: .88, shadowFilter: 'pcf', deform: 'none',
-		modules: [ batch.module, proceduralSurfaceModule, ...( fade ? [ lodFadeModule ] : [] ) ],
-		attributes: { aKind: 'f32' },
-		varyings: { rock: 'vec4f', mineralP: 'vec3f', ...( fade ? { blendStone: 'vec2f' } : {} ) },
+		gpu, name: 'Thaw · stones', roughness: .88, shadowFilter: 'pcf', deform: 'none',
+		modules: [ proceduralSurfaceModule ],
+		attributes: { mineral: 'vec4f' },
+		varyings: { rock: 'vec4f', mineralP: 'vec3f' },
 		vertex: /* wgsl */`
-	${ fade ? `let fe = ${ batch.fadeEntry() }; let id = fe.index; o.blendStone = vec2f( fe.fade, fe.outgoing );` : `let id = ${ batch.recordIndex() };` }
-	let origin = ${ base }; let shape = ${ dimensions };
-	let size = vec3f( shape.z, origin.w, shape.w );
-	let p = v.position * size;
-	let n = normalize( v.normal / size );
-	let turn = mat2x2f( shape.xy, vec2f( -shape.y, shape.x ) );
-	let offset = turn * p.xz;
-	let norm = turn * n.xz;
-	v.useWorld = true;
-	v.worldPos = origin.xyz + vec3f( offset.x, p.y, offset.y );
-	v.prevWorldPos = v.worldPos;
-	v.worldNormal = vec3f( norm.x, n.y, norm.y );
-	o.mineralP = p + vec3f( shape.y, shape.x, origin.w );
-	o.rock = vec4f( ${ colour }.rgb, v.position.y - ${ colour }.a );`,
+	let axis = normalize( v.model[ 0 ].xyz );
+	let size = vec3f( length( v.model[ 0 ].xyz ), length( v.model[ 1 ].xyz ), length( v.model[ 2 ].xyz ) );
+	o.mineralP = v.position * size + vec3f( axis.z, axis.x, size.y );
+	o.rock = vec4f( v.mineral.rgb, v.position.y - v.mineral.a );`,
 		surface: /* wgsl */`
 	let st = in.vs.mineralP;
 	let footprint = length( fwidth( st ) );
@@ -40,68 +30,69 @@ function mineralSurface( batch, fade ) {
 	let stone = in.vs.rock.rgb * .84 * ( 1. + .49 * mottling + .64 * grain ) + .11 * vein;
 	s.specularIntensity = mix( .21, .545, wet );
 	s.roughness = mix( .88, .44, wet );
-	s.albedo = stone * ( sky * occlusion * ( 1. - .47 * wet ) ) + vec3f( .007, .01, .016 ) * max( in.N.y, 0. );
-	${ fade ? 'if ( ! lodFadeVisible( in.pixel, in.vs.blendStone.x, in.vs.blendStone.y > .5 ) ) { discard; }' : '' }`,
+	s.albedo = stone * ( sky * occlusion * ( 1. - .47 * wet ) ) + vec3f( .007, .01, .016 ) * max( in.N.y, 0. );`,
 	} );
 
 }
 
-// Each 5–84 triangle cobble fits one compiler leaf. Use that leaf's
-// index interval once, shared by every occurrence of the same model.
-function stoneLeaf( pack, variant, level ) {
+export function addStones( { gpu, scene, pack, stamp, signal } ) {
 
-	const key = 'cobble-' + variant + '-' + level;
-	const geometry = decodeCompiledVertexMesh( pack.get( 'source/' + key ) );
-	const { indices, nodes, nodeCount } = decodeCompiledGeometry( pack.get( key ), geometry );
-	if ( nodeCount !== 1 ) throw Error( 'Expected a single cluster for ' + key );
-	const first = nodes[ 2 ], count = nodes[ 3 ];
-	geometry.setIndex( new BufferAttribute( indices.subarray( first, first + count ), 1 ) );
-	return { geometry };
+	const { cells, spheres, prototypes, attributes: { extent, pose, mineral } } = readCells( pack, 'stones' );
+	const material = mineralSurface( gpu ), matrix = new Matrix4();
+	const variants = new Map(), sets = [];
+	// Keep the baked spatial order within each shared prototype.
+	for ( const { ids } of cells ) for ( const id of ids ) {
 
-}
-
-function installStones( batch, { spheres, attributes }, stamp ) {
-
-	const { extent, pose, mineral } = attributes;
-	const { data } = batch;
-	for ( let id = 0; id < extent.count; ++ id ) {
-
-		const x = spheres[ 4 * id ], z = spheres[ 4 * id + 2 ];
-		const radius = extent.getX( id ), depth = extent.getZ( id );
-		const c = pose.getX( id ), s = pose.getY( id );
-		const at = 16 * id;
-		data[ at ] = x;
-		data[ at + 1 ] = spheres[ 4 * id + 1 ];
-		data[ at + 2 ] = z;
-		data[ at + 3 ] = extent.getY( id );
-		data[ at + 4 ] = c;
-		data[ at + 5 ] = s;
-		data[ at + 6 ] = radius;
-		data[ at + 7 ] = depth;
-		data.set( mineral.array.subarray( 4 * id, 4 * id + 4 ), at + 8 );
-		stamp( x, z, Math.hypot( c * radius, s * depth ), Math.hypot( s * radius, c * depth ), pose.getZ( id ) );
+		const variant = prototypes[ id ];
+		if ( ! variants.has( variant ) ) variants.set( variant, [] );
+		variants.get( variant ).push( id );
 
 	}
+	function dispose() {
 
-}
+		for ( const set of sets ) releaseSceneCell( set );
+		material.dispose();
 
-export function addStones( ctx ) {
+	}
+	try {
 
-	const { gpu, scene, pack, stamp } = ctx;
+		for ( const [ variant, rows ] of variants ) {
 
-	const inventory = readCells( pack, 'stones' );
-	const levels = [ 42, 19, 9.5, 0 ];
-	const variants = 1 + inventory.prototypes.reduce( ( max, id ) => Math.max( max, id ), 0 );
-	const kinds = [];
-	for ( let i = 0; i < variants; ++ i ) for ( let level = 0; level < levels.length; ++ level )
-		kinds.push( stoneLeaf( pack, i, level ) );
-	const batch = new InstanceBatch( 'Thaw.stones', kinds, { maxInstances: inventory.prototypes.length, fade: true, gpu } );
-	installStones( batch, inventory, stamp );
-	batch.upload();
-	const main = batch.createMesh( mineralSurface( batch, false ) );
-	const transition = batch.createFadeMesh( mineralSurface( batch, true ) );
-	main.staticVelocity = transition.staticVelocity = true;
-	scene.add( main, transition );
-	installCells( ctx, batch, inventory, 43, levels );
+			const matrices = new Float32Array( 16 * rows.length ), colours = new Float32Array( 4 * rows.length );
+			const ids = rows.map( ( id, i ) => {
+
+				const x = spheres[ 4 * id ], y = spheres[ 4 * id + 1 ], z = spheres[ 4 * id + 2 ];
+				const width = extent.getX( id ), height = extent.getY( id ), depth = extent.getZ( id );
+				const c = pose.getX( id ), s = pose.getY( id );
+				matrix.set( c * width, 0, -s * depth, x, 0, height, 0, y, s * width, 0, c * depth, z, 0, 0, 0, 1 );
+				matrix.toArray( matrices, 16 * i );
+				colours.set( mineral.array.subarray( 4 * id, 4 * id + 4 ), 4 * i );
+				stamp( x, z, Math.hypot( c * width, s * depth ), Math.hypot( s * width, c * depth ), pose.getZ( id ) );
+				return 'stone-' + id;
+
+			} );
+			// A cobble spans two local radii. Preserve the authored pixel
+			// bands as nominal local errors at a one-pixel view tolerance.
+			const levels = [ 0, 2 / 42, 2 / 19, 2 / 9.5 ].map( ( error, level ) => ( {
+				error, geometry: decodeCompiledVertexMesh( pack.get( 'source/cobble-' + variant + '-' + level ) ),
+			} ) );
+			const set = PlacementSet.fromLevels( levels, material, { ids, matrices, attributes: { mineral: colours } },
+				{ maxDistance: 43, maxDetailHeight: detailLimits.maxPixels } );
+			for ( const level of levels ) level.geometry.dispose();
+			set.name = 'Thaw · cobbles ' + variant;
+			sets.push( set );
+			scene.add( set );
+
+		}
+		signal.throwIfAborted();
+		signal.addEventListener( 'abort', dispose, { once: true } );
+		return sets;
+
+	} catch ( error ) {
+
+		dispose();
+		throw error;
+
+	}
 
 }
