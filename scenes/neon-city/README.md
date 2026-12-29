@@ -12,7 +12,7 @@ The [final film](exports/Neon-City-MX5-Orbit-1080.mp4) uses 540 frames at 30 fps
 
 - `src/roadster.js` loads the roadster from its compiled asset page, illuminates the lamp parts, and batches solid geometry by hinge. Original animation targets and transparent objects remain separate. The road's reflection draws its own coarser car.
 - `bake/roadster.py` exports the GLB from the Blender file in the separate `MX5-NB` authoring directory, including a 31,768-triangle reflection mesh for the 180,674-triangle opaque body. Set `MX5_BLEND` to the path of `MX5-Roadster.blend` before running the command at the top of the script.
-- `src/viaduct.js` builds a fictional street in metres. The surrounding architecture is composed into static groups. Fixed local lights are packed once. The sun is below the horizon, so the scene skips shadow cascades and selective depth replay.
+- `src/viaduct.js` builds a fictional street in metres. The surrounding architecture is composed into static groups. Fixed local lights are packed once. The scene skips shadow cascades because the sun is below the horizon and uses the engine’s default selective depth prepass to reduce overdraw.
 - `src/aggregate.js` packs normal components and grain from the library's asphalt textures into RGB. Alpha holds a tileable height field for the puddles.
 - `src/main.js` captures the street from the parked car once for the paint and mirrors. The wet road shares a filtered planar capture that refreshes as the camera or doors move. Its opaque pass excludes glass. The cubemap approximates reflections from a single location. The live mirror is 46% of the internal scene dimensions. The film raises this to 100%.
 

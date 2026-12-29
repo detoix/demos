@@ -62,7 +62,6 @@ async function start() {
 	// All practical sources are LocalLights. The sun is below the horizon.
 	renderer.shadows.enabled = false;
 	renderer.environment.interval = Infinity;
-	sceneRenderer.depthPrepass.enabled = false;
 	if ( renderer.isPhoneDisplay() ) {
 		renderer.useMobileOutputDensity();
 		renderer.setRenderScale( 0.6 );
