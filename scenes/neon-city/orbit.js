@@ -35,7 +35,7 @@ async function setup( { size, fps, frames, scout } ) {
 	camera.fov = 43;
 	camera.updateProjectionMatrix();
 	// Override the interactive framing only for this offline take.
-	renderer.hooks.update = dt => { if ( car.update( dt ) ) mirror.dirty = true; };
+	renderer.hooks.update = null;
 	function setOrbit( index ) {
 		const phase = index / frames;
 		const a = 0.808 + phase * 2 * Math.PI;
@@ -45,7 +45,7 @@ async function setup( { size, fps, frames, scout } ) {
 		const opening = seconds >= 0.6 && seconds < 16.4;
 		if ( opening !== open ) {
 			car.toggle( 'Open.L' ); car.toggle( 'Open.R' );
-			if ( scout ) car.update( 1.05 );
+			if ( scout ) draw( 1.05 );
 			open = opening;
 		}
 	}

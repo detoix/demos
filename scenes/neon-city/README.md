@@ -4,13 +4,13 @@ Open `/neon-city/` on the demos site. From the demos root, run `npm run dev` or 
 
 [Open the standalone preview](dist/index.html) in a WebGPU browser or run `npm run dev` for the local Vite project at [127.0.0.1:5176](http://127.0.0.1:5176/). Run only one instance on that port. The packages in this private study link to the installed Aezakmi workspace under ~/Work. The preview needs no external requests. See [credits and the source model caveat](CREDITS.md) before publishing.
 
-Drag to orbit and scroll to zoom. L and R move the doors independently. W folds the windstopper. Space pauses or resumes the camera and Home resets the view.
+Click to look around and press Escape to release the mouse. Walk with WASD, hold Shift to run and press Space to jump. P starts a guided walk past the car. Move or press P again to take over. R or Home returns to the start. J and L move the left and right doors independently. K folds the windstopper. On a touchscreen, drag the stick to walk and swipe the scene to look around.
 
 The [final film](exports/Neon-City-MX5-Orbit-1080.mp4) uses 540 frames at 30 fps. Both passes render at 1080 × 1080. The orbit holds a 6.72 m radius, 1.63 m camera height and 43° vertical field of view. The camera targets a point 0.888 m above the road. Both original one-second door clips play forward at 0.6 seconds and backward at 16.4 seconds. The film is silent. The first take is retained separately.
 
 ## Implementation
 
-- `src/roadster.js` loads the separate GLB, illuminates the lamp parts, and batches solid geometry by hinge. Original animation targets and transparent objects remain separate. The road's reflection draws its own coarser car.
+- `src/roadster.js` loads the roadster from its compiled asset page, illuminates the lamp parts, and batches solid geometry by hinge. Original animation targets and transparent objects remain separate. The road's reflection draws its own coarser car.
 - `bake/roadster.py` exports the GLB from the Blender file in the separate `MX5-NB` authoring directory, including a 31,768-triangle reflection mesh for the 180,674-triangle opaque body. Set `MX5_BLEND` to the path of `MX5-Roadster.blend` before running the command at the top of the script.
 - `src/viaduct.js` builds a fictional street in metres. The surrounding architecture is composed into static groups. Fixed local lights are packed once. The sun is below the horizon, so the scene skips shadow cascades and selective depth replay.
 - `src/aggregate.js` packs normal components and grain from the library's asphalt textures into RGB. Alpha holds a tileable height field for the puddles.
@@ -18,7 +18,7 @@ The [final film](exports/Neon-City-MX5-Orbit-1080.mp4) uses 540 frames at 30 fps
 
 ## Reproduction
 
-Use `npm run build` for the private HTML file and `npm test` for the isolated WebGPU smoke check. For offline film frames run `node orbit.js` and pass the printed temporary directory to `bash encode.sh`. Set a new output name in the script before recording another take. The recorder verifies camera and render dimensions. Chromium with hardware WebGPU and FFmpeg with libx264 are required.
+After exporting the GLB run `node bake/index.js` here to update the roadster catalog. Use `node bake/index.js --check` to verify its contents. Use `npm run build` for the private HTML file and `npm test` for the isolated WebGPU smoke check. For offline film frames run `node orbit.js` and pass the printed temporary directory to `bash encode.sh`. Set a new output name in the script before recording another take. The recorder verifies camera and render dimensions. Chromium with hardware WebGPU and FFmpeg with libx264 are required.
 
 ## POCO X7 Pro at 60%
 

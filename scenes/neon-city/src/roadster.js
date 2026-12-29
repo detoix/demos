@@ -1,4 +1,4 @@
-import { assets } from './assets.js';
+import { roadsterBytes } from './assets.js';
 import { CAPTURE, createCubemapSpecular } from 'aezakmi/captures';
 import { LoopOnce } from 'aezakmi/animation';
 import { Color, Vector3 } from 'aezakmi/math';
@@ -47,7 +47,7 @@ function batchParts( root, parts, layer, geometry ) {
 }
 
 export async function roadster( renderer, probe, lights, signal ) {
-	const root = await renderer.assets.loadModel( assets.model, { signal } );
+	const root = await renderer.assets.loadModel( await roadsterBytes( signal ), { signal } );
 	const actions = new Map();
 	for ( const clip of root.animations ) {
 		const action = root.mixer.clipAction( clip ).setLoop( LoopOnce, 1 );

@@ -8,6 +8,7 @@
     "build": "vite build",
     "build:cloudflare": "bash scripts/build-pages.sh",
     "preview": "vite preview",
+    "bake:neon-city": "node scenes/neon-city/bake/index.js",
     "bake:thaw": "node scenes/thaw/bake/index.js",
     "test:thaw-gpu": "node scripts/thaw-budget.js"
   },

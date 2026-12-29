@@ -9,7 +9,7 @@ Run `npm run dev` from the demos root and open `/thaw/` in a WebGPU browser.
 - **P** starts the 13-second walk. Press it again or move to take control.
 - **R** restores the original position, view and daylight.
 - Click the scene once to look around with the mouse. **Esc** releases the cursor. If pointer lock is unavailable, drag to look.
-- Use **WASD** to walk, **Shift** to run and **Space** to jump. On touchscreens, drag on the left to walk and on the right to look.
+- Use **WASD** to walk, **Shift** to run and **Space** to jump. On a touchscreen, drag the stick to walk and swipe the scene to look around.
 - Hold **[** or **]** to change the hour. Under full cloud cover the sky and its reflected light brighten or dim together.
 
 ## Authoring

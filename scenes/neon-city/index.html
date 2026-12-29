@@ -1,17 +1,37 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="data:,">
-<title>Neon City</title>
-<style>
-*{box-sizing:border-box}html,body,main,canvas{margin:0;width:100%;height:100%;overflow:hidden}
-body{background:#0b0b13;color:#ede9db;font:14px/1.5 system-ui,sans-serif}
-canvas{display:block;touch-action:none;cursor:grab;outline:none}canvas:active{cursor:grabbing}
-#status{position:fixed;inset:47% 10% auto;text-align:center;letter-spacing:.08em;pointer-events:none}
-</style>
-<main aria-label="Neon City at dusk. Drag to move the camera. Press L or R for a door, W for the windstopper, Space for camera movement."></main>
-<div role="status" id="status">Neon City</div>
-<pre id="credits" hidden><!--credits--></pre>
-<script type="module" src="./src/main.js"></script>
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<meta name="theme-color" content="#0b0b13">
+	<link rel="icon" href="data:,">
+	<title>Neon City · Aezakmi</title>
+	<style>
+		body { margin: 0; color: white; background: #0b0b13 }
+		.postcard, .postcard img { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover }
+	</style>
+</head>
+<body class="neon loading">
+	<main aria-label="Neon City at dusk. Click to look around. Escape releases the mouse. WASD to walk, Shift to run, Space to jump, P for a guided walk, R to reset. J and L open the doors, K folds the windstopper."></main>
+	<section class="postcard" aria-busy="true" aria-labelledby="title">
+		<picture>
+			<source media="(orientation: portrait)" srcset="./postcard-portrait.avif">
+			<img src="./postcard.avif" fetchpriority="high" alt="">
+		</picture>
+		<h1 id="title">Neon City</h1>
+		<p>A night walk beneath the viaduct</p>
+		<div class="stage">
+			<output id="status" role="status">Loading the street…</output>
+			<div class="scene-entry" hidden>
+				<button class="enter" type="button">Enter<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+				<button class="expand" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg>Fullscreen</button>
+			</div>
+		</div>
+		<small class="keys">WASD to walk · Mouse to look · P for a guided walk</small>
+		<small class="touch">Drag the stick to walk · Swipe to look around</small>
+	</section>
+	<button class="scene-fullscreen" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button>
+	<pre id="credits" hidden><!--credits--></pre>
+	<script type="module" src="./src/main.js"></script>
+</body>
 </html>

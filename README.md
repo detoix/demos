@@ -2,7 +2,7 @@
 
 [Thaw](scenes/thaw/README.md) is a winter river walk reconstructed from a photograph. Open `/thaw/` and press **P** for a guided walk, or click to look around and use **WASD**. The site root opens Thaw.
 
-[Neon City](scenes/neon-city/README.md) is a rainy street scene with an interactive roadster. Open `/neon-city/`, drag to orbit and scroll to zoom. **L** and **R** open the doors. **W** folds the windstopper. See the [model credits](scenes/neon-city/CREDITS.md) before publishing.
+[Neon City](scenes/neon-city/README.md) is a rainy street scene with an interactive roadster. Open `/neon-city/`, click to look around and use **WASD** to walk. **P** starts a guided walk and **R** returns to the car. **J** and **L** open the doors. **K** folds the windstopper. See the [model credits](scenes/neon-city/CREDITS.md) before publishing.
 
 ## Run locally
 

@@ -5,8 +5,8 @@ import { loadImageTexture } from 'aezakmi/webgpu';
 export async function horizon( gpu, signal ) {
 
 	const texture = await loadImageTexture( {
-		gpu, signal, url: './ridges.png', label: 'Thaw · distant relief',
-		mimeType: 'image/png', srgb: true, mips: false,
+		gpu, signal, url: './ridges.webp', label: 'Thaw · distant relief',
+		mimeType: 'image/webp', srgb: true, mips: false,
 	} );
 	const shader = /* wgsl */`
 	if ( ray.y < .32 && ray.z > -.77 ) {

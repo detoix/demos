@@ -3,18 +3,31 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<meta name="theme-color" content="#162332">
 	<link rel="icon" href="data:,">
 	<title>Thaw · Aezakmi</title>
 	<style>
-		html, body, main, canvas { margin: 0; width: 100%; height: 100%; overflow: hidden; touch-action: none }
-		body { background: #b6cadd; color: #23313d; font: 16px system-ui }
-		canvas { display: block; cursor: pointer; outline: none }
-		output { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); text-align: center }
+		body { margin: 0; color: white; background: #162332 }
+		.postcard, .postcard img { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover }
 	</style>
 </head>
-<body>
+<body class="thaw loading">
 	<main aria-label="Thaw. Click to look around with the mouse. Escape releases the cursor. WASD to walk, P for a guided walk, R to reset."></main>
-	<output>Loading the riverbank…</output>
+	<section class="postcard" aria-busy="true" aria-labelledby="title">
+		<img src="./postcard.avif" fetchpriority="high" alt="">
+		<h1 id="title">Thaw</h1>
+		<p>A winter walk along the river</p>
+		<div class="stage">
+			<output id="status" role="status">Loading the riverbank…</output>
+			<div class="scene-entry" hidden>
+				<button class="enter" type="button">Enter<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+				<button class="expand" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg>Fullscreen</button>
+			</div>
+		</div>
+		<small class="keys">WASD to walk · Mouse to look · P for a guided walk</small>
+		<small class="touch">Drag the stick to walk · Swipe to look around</small>
+	</section>
+	<button class="scene-fullscreen" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button>
 	<script type="module" src="./main.js"></script>
 </body>
 </html>

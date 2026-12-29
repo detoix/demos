@@ -14,7 +14,7 @@ try {
 		await page.waitForFunction( () => document.querySelector( '#status' )?.hidden, undefined, { timeout: 9000 } );
 		console.log( 'Loaded', await page.title() );
 		await page.evaluate( () => window.study.renderer.start( window.study.draw ) );
-		await page.keyboard.press( 'l' );
+		await page.evaluate( () => window.study.car.toggle( 'Open.L' ) );
 		await page.waitForTimeout( 1200 );
 		console.log( await page.evaluate( () => { const { renderer } = window.study; const door = renderer.scene.getObjectByName( 'Door.L' ); return [ renderer.gpu.frame, door.quaternion.y, renderer.info.render.triangles ]; } ) );
 		await page.screenshot( { path: 'checks/driver-door.png' } );

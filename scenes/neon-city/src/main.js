@@ -1,4 +1,6 @@
-import { keyBindings } from 'aezakmi/runtime';
+import { Colliders } from 'aezakmi/physics';
+import { sceneEntry, skipEntry } from '../../shared/SceneEntry.js';
+import { walk } from './walk.js';
 import { Renderer } from 'aezakmi/app';
 import { CAPTURE, CubeCapture, createCubeSkyPass, PlanarReflectionCapture } from 'aezakmi/captures';
 import { PlaneGeometry } from 'aezakmi/geometry';
@@ -14,17 +16,17 @@ import { mist, streetXZ, viaduct } from './viaduct.js';
 document.querySelector( '#credits' ).prepend( credits );
 const status = document.querySelector( '#status' );
 const debug = location.hash === '#inspect';
+const capture = import.meta.env.DEV && location.search === '?capture';
 const events = new AbortController();
 const { signal } = events;
 const disposables = new Set();
 function own( item ) { disposables.add( item ); return item; }
-let renderer, road, lights, car, mirror;
-const pose = { angle: 0.808, height: 1.43, distance: 6.54, drift: 0 };
-let playing = !matchMedia( '(prefers-reduced-motion: reduce)' ).matches && !debug;
-
+let renderer, road, lights, car, mirror, controls;
+// The offline camera and profiler set an explicit pose in #inspect.
+const pose = { angle: 0.808, height: 1.43, distance: 6.54 };
 function frameCamera() {
 	const camera = renderer.camera;
-	const a = pose.angle + 0.099 * Math.sin( pose.drift );
+	const a = pose.angle;
 	const distance = pose.distance;
 	camera.position.set( -distance * Math.sin( a ), pose.height, -distance * Math.cos( a ) );
 	camera.fov = 2 * Math.atan( Math.max( 0.234, 0.381 / camera.aspect ) ) * 180 / Math.PI;
@@ -32,34 +34,8 @@ function frameCamera() {
 	camera.updateProjectionMatrix();
 }
 function update( dt ) {
-	if ( playing ) pose.drift += dt * Math.PI / 10;
-	frameCamera();
-}
-
-function controls() {
-	const canvas = renderer.domElement;
-	let drag;
-	canvas.addEventListener( 'pointerdown', e => {
-		playing = false;
-		canvas.setPointerCapture( e.pointerId );
-		drag = { x: e.clientX, y: e.clientY, ...pose };
-	}, { signal } );
-	canvas.addEventListener( 'pointermove', e => {
-		if ( ! drag || !canvas.hasPointerCapture( e.pointerId ) ) return;
-		pose.angle = drag.angle + 3.4 * ( e.clientX - drag.x ) / canvas.clientWidth;
-		pose.height = Math.min( 3.8, Math.max( 0.28, drag.height + 4 * ( e.clientY - drag.y ) / canvas.clientHeight ) );
-	}, { signal } );
-	canvas.addEventListener( 'lostpointercapture', () => { drag = null; }, { signal } );
-	canvas.addEventListener( 'wheel', e => {
-		pose.distance = Math.min( 10, Math.max( 3.75, pose.distance * Math.exp( 0.00072 * e.deltaY ) ) );
-	}, { signal, passive: true } );
-	const shortcut = keyBindings( { play: 'Space', home: 'Home', 'Open.L': 'KeyL', 'Open.R': 'KeyR', 'Fold.Windstopper': 'KeyW' } );
-	window.addEventListener( 'keydown', e => {
-		const action = shortcut( e );
-		if ( action === 'play' ) playing = !playing;
-		else if ( action === 'home' ) Object.assign( pose, { angle: 0.808, height: 1.43, distance: 6.54, drift: 0 } );
-		else if ( action ) car.toggle( action );
-	}, { signal } );
+	if ( debug ) frameCamera();
+	else controls?.update( dt );
 }
 
 function dispose() {
@@ -72,7 +48,7 @@ function dispose() {
 
 async function start() {
 	renderer = new Renderer( { container: document.querySelector( 'main' ) }, {
-		camera: { near: 0.07, far: 240 }, clouds: false, wind: false,
+		camera: { fov: 48, near: 0.07, far: 240 }, clouds: false, wind: false,
 		shadows: { size: 1024, splits: [ 10, 32, 90 ] },
 		post: {
 			haze: null, gradeLut: true, exposureMode: 'manual', exposureValue: 1.47,
@@ -95,7 +71,8 @@ async function start() {
 	renderer.setSunDirection( new Vector3( 0.98, -0.025, -0.4 ).normalize() );
 	lights.daylight = 1; lights.strength = 0.43;
 	const detail = own( await makeDetail( gpu, signal ) );
-	const structure = viaduct( lights, detail );
+	const colliders = own( new Colliders( renderer.kernel ) );
+	const structure = viaduct( lights, detail, colliders );
 	scene.add( structure );
 	structure.traverse( m => { if ( m.isMesh ) { own( m.geometry ); own( m.material ); } } );
 	const background = createCubeSkyPass( { sky, frameBlock, gpu, label: 'Twilight' } );
@@ -136,16 +113,22 @@ async function start() {
 	plane.castShadow = false;
 	scene.add( plane );
 	scene.traverse( mesh => { if ( mesh.isMesh ) mesh.material.receiveShadows = false; } );
-	frameCamera();
+	if ( debug ) frameCamera();
+	else {
+		controls = own( walk( renderer, car, mirror, colliders ) );
+		controls.nav.input.setEnabled( capture );
+	}
 	await renderer.precompile( { signal } );
 	await renderer.prepare();
-	controls();
 	const draw = dt => renderer.render( dt );
 	for ( let i = 0; i < 6; i ++ ) draw( 1 / 30 );
 	await gpu.queue.onSubmittedWorkDone();
+	if ( debug || capture ) skipEntry();
 	if ( debug ) window.study = { renderer, car, mirror, road, draw, pose, dispose };
-	else renderer.start( draw );
-	status.hidden = true;
+	else if ( capture ) {
+		window.neon = { renderer, car, nav: controls.nav, reset: controls.reset, draw };
+		renderer.start( draw );
+	} else sceneEntry( controls.nav, () => renderer.start( draw ) );
 }
 window.addEventListener( 'pagehide', e => { if ( !e.persisted ) dispose(); }, { signal } );
 start().catch( error => {

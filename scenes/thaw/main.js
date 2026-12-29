@@ -1,5 +1,6 @@
 import { sceneTriangleCounts } from 'aezakmi/app';
 import { RenderQuality } from 'aezakmi/policy';
+import { sceneEntry, skipEntry } from '../shared/SceneEntry.js';
 import { openThaw } from './Thaw.js';
 
 openThaw( document.querySelector( 'main' ) ).then( app => {
@@ -7,6 +8,7 @@ openThaw( document.querySelector( 'main' ) ).then( app => {
 	if ( import.meta.env.DEV && location.search === '?capture' ) {
 
 		// Recordings and benchmarks set their own frame clock and resolution.
+		skipEntry();
 		window.thaw = { ...app, counts: sceneTriangleCounts };
 
 	} else {
@@ -16,16 +18,18 @@ openThaw( document.querySelector( 'main' ) ).then( app => {
 			onProfile: profile => app.water.setQuality( profile ),
 		} );
 		quality.apply();
-		app.renderer.start( dt => {
+		// Match the water and post-processing targets to the active resolution.
+		// Adaptive quality still chooses the scale on each frame.
+		app.renderer.post.setAttachmentScales( null );
+		sceneEntry( app.nav, () => app.renderer.start( dt => {
 
 			if ( ! document.hidden ) quality.updateFrame();
 			app.update( dt );
 			app.renderer.render( dt );
 
-		} );
+		} ) );
 
 	}
-	document.querySelector( 'output' ).remove();
 
 } ).catch( error => {
 

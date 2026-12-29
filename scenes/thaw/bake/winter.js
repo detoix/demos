@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { Color } from 'aezakmi/math';
 import { mergeGeometries } from 'aezakmi/geometry';
 import { readVegetationPrototypePack } from 'aezakmi/world/vegetation';
-import { encodeVegetationPlacements, gardenTreeCellFields, impostorBounds, readGardenPrototypes } from '@aezakmi/library/authoring';
+import { encodeVegetationPlacements, gardenTreeCellFields, impostorBounds, readGardenPrototypes, webPTextureMaps } from '@aezakmi/library/authoring';
 import { buildVegetationPacks, encodeCellLayout } from '@aezakmi/baker';
 import { standCellSize, standTypes, treeAsset, winterMaps, winterSpecies, spruceType, impostorCutoff, needleCutoff, needleAO } from '../WinterStand.js';
 
@@ -85,7 +85,7 @@ export async function bakeWinter( stand, cellLayouts, check ) {
 	const models = await readGardenPrototypes( catalog, standTypes.treeTypes );
 	const fields = gardenTreeCellFields( placements, models, standCellSize );
 	for ( const [ type, { cells } ] of fields ) cellLayouts.set( 'default/' + type, encodeCellLayout( cells ) );
-	await buildVegetationPacks( [ { catalog, output, names: standTypes.treeTypes } ], { check } );
+	await buildVegetationPacks( [ { catalog, output, names: standTypes.treeTypes, mapTextures: webPTextureMaps } ], { check } );
 	return encodeVegetationPlacements( { placements, plants: [] }, standTypes );
 
 }

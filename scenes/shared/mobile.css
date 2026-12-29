@@ -1,0 +1,30 @@
+.mobile-controls {
+	--control-edge: 22px;
+	--control-bottom: 24px;
+	--stick-size: 116px;
+	display: none; position: fixed; inset: 0; z-index: 24; pointer-events: none; user-select: none; -webkit-user-select: none;
+	color: #fff4db;
+}
+.touch-controls .mobile-controls { display: block; }
+.mobile-controls, .mobile-controls * { box-sizing: border-box; }
+.mobile-controls[hidden], .mobile-controls [hidden] { display: none !important; }
+.mobile-stick {
+	position: absolute; left: calc(var(--control-edge) + env(safe-area-inset-left, 0px)); bottom: calc(var(--control-bottom) + env(safe-area-inset-bottom, 0px));
+	width: var(--stick-size); height: var(--stick-size); border-radius: 50%; touch-action: none; pointer-events: auto;
+}
+.mobile-stick-ring {
+	position: absolute; inset: 0; border: 1px solid #fff4db66; border-radius: inherit;
+	background: #18201d55; box-shadow: 0 2px 14px #0002;
+}
+.mobile-stick-knob {
+	position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; border-radius: 50%;
+	transform: translate(calc(-50% + var(--stick-x, 0px)), calc(-50% + var(--stick-y, 0px)));
+	background: #fff4db55; border: 1px solid #fff4dbb3; box-shadow: 0 2px 10px #0002;
+}
+@media (max-width: 360px) {
+	.mobile-controls { --control-edge: 14px; --stick-size: 104px; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+	.touch-controls .mobile-controls { --control-edge: 12px; --control-bottom: 10px; --stick-size: clamp(78px, 25dvh, 104px); }
+	.touch-controls .mobile-stick-knob { width: 42%; height: 42%; }
+}

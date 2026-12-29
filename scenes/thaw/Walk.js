@@ -1,52 +1,17 @@
 import { Input } from '@aezakmi/library/runtime';
 import { Vector3 } from 'aezakmi/math';
 import { Colliders } from 'aezakmi/physics';
+import { attachWalkControls } from '../shared/WalkControls.js';
 import { WalkNavigation } from '../shared/WalkNavigation.js';
 import { defaultTime } from './Daylight.js';
 
 const start = { position: [ 0, 0 ], target: [ 0, 2.38 - 20 * Math.tan( 4.7 * Math.PI / 180 ), -20 ] };
 
-function touch( canvas, input ) {
-
-	const fingers = new Map(), { signal } = input.abort;
-	canvas.addEventListener( 'pointerdown', e => {
-
-		input.touchActive = e.pointerType !== 'mouse';
-		if ( ! input.touchActive ) return;
-		canvas.setPointerCapture( e.pointerId );
-		fingers.set( e.pointerId, { move: e.clientX < innerWidth * .42, x: e.clientX, y: e.clientY } );
-
-	}, { signal } );
-	canvas.addEventListener( 'pointermove', e => {
-
-		const anchor = fingers.get( e.pointerId );
-		if ( ! anchor ) return;
-		const dx = e.clientX - anchor.x, dy = e.clientY - anchor.y;
-		if ( anchor.move ) input.dragStick( dx, dy, 59 );
-		else {
-
-			input.addLook( dx * 1.65, dy * 1.65 );
-			anchor.x = e.clientX;
-			anchor.y = e.clientY;
-
-		}
-
-	}, { signal } );
-	canvas.addEventListener( 'lostpointercapture', e => {
-
-		if ( fingers.get( e.pointerId )?.move ) input.setVirtualMove( 0, 0 );
-		fingers.delete( e.pointerId );
-
-	}, { signal } );
-
-}
-
 export function walk( { renderer, height, toWorld, water, setTime, forest, timberBoxes } ) {
 
 	const input = new Input( renderer.domElement ), colliders = new Colliders( renderer.kernel );
 	const world = { terrain: { heightAt: height }, colliders };
-	const bounds = { west: -15, east: 22, north: -22, south: 31 };
-	// The channel is the only interior limit. Leave the pasture and gate open.
+	// Keep the riverbank barrier along the channel.
 	colliders.addBarrier( toWorld( -36, 16.4 ), toWorld( 26, 16.4 ), start.position );
 	for ( const { center, half, yaw, tag } of timberBoxes ) {
 
@@ -56,8 +21,6 @@ export function walk( { renderer, height, toWorld, water, setTime, forest, timbe
 	for ( const { type, position: [ x, y, z ], height, trunkRadius } of forest.instances ) {
 
 		if ( /^winter-1[2-5]$/.test( type ) ) continue;
-		if ( x + trunkRadius < bounds.west || x - trunkRadius > bounds.east ||
-			z + trunkRadius < bounds.north || z - trunkRadius > bounds.south ) continue;
 		colliders.addCylinder( x, z, trunkRadius + .05, y - .5, y + height, { tag: 'trunk' } );
 
 	}
@@ -66,11 +29,8 @@ export function walk( { renderer, height, toWorld, water, setTime, forest, timbe
 		water.requestRefresh();
 		renderer.resetHistory();
 
-	}, { bounds, waterLevel: 0 } );
-	nav.walker.player.runByDefault = false;
-	renderer.domElement.tabIndex = -1;
-	nav.walker.attach( renderer.domElement );
-	touch( renderer.domElement, input );
+	}, { waterLevel: 0 } );
+	attachWalkControls( nav, renderer.domElement );
 	const duration = 13;
 	let guided = false, elapsed = 0, minutes = defaultTime;
 	function reset() {

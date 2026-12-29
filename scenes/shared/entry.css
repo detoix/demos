@@ -1,0 +1,59 @@
+* { box-sizing: border-box }
+html, body, main, canvas { margin: 0; width: 100%; height: 100%; overflow: hidden }
+body { color: #fff; font: 15px/1.4 system-ui, sans-serif; background: #101725 }
+main, canvas { touch-action: none }
+canvas { display: block; cursor: pointer; outline: none }
+[hidden], .loading .mobile-controls { display: none !important }
+button { cursor: pointer; color: inherit; font: inherit; touch-action: manipulation }
+button:focus-visible { outline: 3px solid white; outline-offset: 4px }
+button svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+.postcard {
+	position: fixed; inset: 0; isolation: isolate; z-index: 1000;
+	display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+	color: #fff9f0; text-align: center; user-select: none;
+	padding: 0 16px calc(5.2dvh + env(safe-area-inset-bottom));
+}
+.postcard picture { display: contents }
+.postcard img, .postcard::after { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover }
+.postcard::after { content: ''; z-index: -1; background: linear-gradient(0deg,#0a1422f5, #0d1626aa 22%, transparent 50%) }
+.neon .postcard::after { background: linear-gradient(0deg,#070512f5, #0c0819a8 24%, transparent 48%) }
+.postcard h1 {
+	font: 600 min(16vw, 10.6dvh, 112px)/1.02 Georgia, 'Times New Roman', serif;
+	letter-spacing: -.05em; margin: 0; text-shadow: 0 2px 18px #0008;
+}
+.postcard p { font-size: clamp(14px, 2.1dvh, 20px); margin: .45em 0 0; text-shadow: 0 1px 5px #000 }
+.stage { display: grid; place-items: center; margin-top: clamp(14px, 3.2dvh, 32px); min-height: 48px }
+#status { max-width: min(460px, 90vw); overflow-wrap: anywhere; text-shadow: 0 2px 6px black }
+.scene-entry { display: flex; gap: clamp(9px, 2.5vw, 14px) }
+.scene-entry button {
+	display: inline-flex; gap: .55em; align-items: center; justify-content: center;
+	min-height: clamp(48px, 6.4dvh, 58px); width: clamp(122px, 39vw, 176px);
+	padding: 0 12px; border: 1px solid #fff9f0; border-radius: 9px;
+	font-weight: 650; font-size: clamp(14px, 3.8vw, 17px); background: #14192855;
+}
+.scene-entry .enter { background: #fff9f0; color: #171923 }
+.scene-entry button:hover { color: #141928; background: #fff }
+.scene-fullscreen {
+	display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid #fff5;
+	position: fixed; top: calc(12px + env(safe-area-inset-top)); right: calc(14px + env(safe-area-inset-right));
+	background: #10152599; color: white; z-index: 100;
+}
+.postcard small { margin-top: clamp(15px, 2.8dvh, 28px); color: #fffc; text-shadow: 0 1px 3px #000; font-size: 13px }
+.postcard .touch { display: none }
+.postcard.leaving { pointer-events: none; animation: enter-walk .4s ease-out forwards }
+@keyframes enter-walk { to { opacity: 0 } }
+@media (pointer: coarse) {
+	.postcard .touch { display: block }
+	.postcard .keys { display: none }
+}
+@media (orientation: portrait) {
+	.postcard { padding-bottom: calc(7dvh + env(safe-area-inset-bottom)) }
+	.postcard::after, .neon .postcard::after { background: linear-gradient(0deg,#0a0c18f5, #0a0d1cb8 25%, transparent 51%) }
+}
+@media (max-height: 540px) {
+	.postcard { padding-bottom: calc(4dvh + env(safe-area-inset-bottom)) }
+	.postcard::after, .neon .postcard::after { background: linear-gradient(0deg,#080b16fa, #0c102193 30%, transparent 62%) }
+	.postcard p, .postcard small { display: none !important }
+	.stage { margin-top: 12px }
+}
+@media (prefers-reduced-motion: reduce) { .postcard.leaving { animation-duration: 1ms } }

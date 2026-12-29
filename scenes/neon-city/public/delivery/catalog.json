@@ -1,0 +1,21 @@
+{
+  "schema": "aezakmi-assets-v1",
+  "assets": {
+    "mx5": {
+      "page": "mx5-068b842c8e50e550.fac0f9a2012c0c3c55be44d18b3af930539934833db161f4edcff030c33a73d1.aezp",
+      "shared": [],
+      "byteLength": 8401492,
+      "sourceSha256": "5db7d059fa401fbd23a82bdec7055d08ade9d2533bb4c2588ad91802dcef7809",
+      "sha256": "dde2ff081351c6e7e4ab4fac1d8a085f6678cc5bf13a809f99e0fb49e4cb564e",
+      "model": "ed5261ed53776796fdb1e0d870e56799305f66d1c9afa0155a5ac28f88062565"
+    }
+  },
+  "pages": {
+    "mx5-068b842c8e50e550.fac0f9a2012c0c3c55be44d18b3af930539934833db161f4edcff030c33a73d1.aezp": {
+      "bytes": 3896252,
+      "decodedBytes": 8722279,
+      "sha256": "fac0f9a2012c0c3c55be44d18b3af930539934833db161f4edcff030c33a73d1"
+    }
+  },
+  "recipe": "5960df1c8620343c199d4b9c9ca8d92b7563d892152f2b012cbd7e9322a62862"
+}

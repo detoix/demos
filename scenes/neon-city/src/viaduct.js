@@ -6,7 +6,7 @@ import { Group, Mesh, StaticBatch } from 'aezakmi/scene';
 const yaw = 0.619;
 export const streetXZ = `vec2f( dot( in.P.xz, vec2f( ${ Math.cos( yaw ) }, -${ Math.sin( yaw ) } ) ), dot( in.P.xz, vec2f( ${ Math.sin( yaw ) }, ${ Math.cos( yaw ) } ) ) )`;
 const axis = new Vector3( 0, 1, 0 );
-const world = ( x, y, z ) => new Vector3( x, y, z ).applyAxisAngle( axis, yaw );
+export const streetPoint = ( x, y, z ) => new Vector3( x, y, z ).applyAxisAngle( axis, yaw );
 
 // Perspective through low violet mist. Preserve nearby surface contrast.
 export const mist = /* wgsl */`
@@ -37,7 +37,7 @@ function finish( name, color, roughness, metalness, detail ) {
 	} );
 }
 
-export function viaduct( lights, detail ) {
+export function viaduct( lights, detail, colliders ) {
 	const city = new Group();
 	city.rotation.y = yaw;
 	const cube = new BoxGeometry(), cylinder = new CylinderGeometry( 1, 1, 1, 16 );
@@ -63,7 +63,20 @@ export function viaduct( lights, detail ) {
 		return part;
 	}
 	function bulb( x, y, z, color, intensity, range ) {
-		lights.add( { position: world( x, y, z ), color: new Color( ...color ), intensity, range } );
+		lights.add( { position: streetPoint( x, y, z ), color: new Color( ...color ), intensity, range } );
+	}
+
+	// Street geometry and the pedestrian world use the same local coordinates.
+	function post( x, z, radius, tag ) {
+		const p = streetPoint( x, 0, z );
+		colliders.addCylinder( p.x, p.z, radius, 0, 4, { tag } );
+	}
+	function line( x, z, u, v ) {
+		const point = ( a, b ) => {
+			const p = streetPoint( a, 0, b );
+			return [ p.x, p.z ];
+		};
+		colliders.addBarrier( point( x, z ), point( u, v ), [ 0, 0 ] );
 	}
 
 	// Continuous rails, paired flanges, diaphragms and diagonal cross bracing.
@@ -89,6 +102,8 @@ export function viaduct( lights, detail ) {
 	}
 	for ( let bay = start; bay < start + length; bay += 12 ) {
 		const z = bay === -2 ? -6.5 : bay;
+		post( mid, z, 0.854, 'column' );
+		post( mid - 0.83, z - 0.686, 0.074, 'pipe' );
 		box( wall, mid, 2.04, z, 0.78, 4.08, 0.78, cylinder );
 		box( seam, mid, 0.22, z, 0.854, 0.44, 0.854, cylinder );
 		for ( const y of [ 1.12, 2.79 ] ) box( seam, mid, y, z, 0.788, 0.018, 0.788, cylinder );
@@ -111,6 +126,8 @@ export function viaduct( lights, detail ) {
 
 	// Pavements and a line of amber lamps on the opposite kerb.
 	for ( const x of [ 5.82, -6.08 ] ) {
+		colliders.addBox( streetPoint( x, 0.065, centre ), new Vector3( 2.26, 0.065, length / 2 ), yaw,
+			{ walkable: true, tag: 'pavement' } );
 		box( seam, x, 0.046, centre, 4.2, 0.133, length );
 		for ( let z = start; z < start + length; z += 1.04 ) {
 			box( wall, x - Math.sign( x ) * 2.17, 0.065, z, 0.18, 0.13, 1.025 );
@@ -119,6 +136,7 @@ export function viaduct( lights, detail ) {
 	}
 	for ( let slot = -74; slot < 106; slot += 13 ) {
 		const z = slot === 4 ? 6.5 : slot;
+		post( -4.43, z, 0.117, 'lamp' );
 		box( black, -4.43, 3.1, z, 0.06, 6.2, 0.06, cylinder );
 		box( black, -4.43, 0.61, z, 0.117, 1.22, 0.117, cylinder );
 		box( black, -3.76, 6.19, z, 1.52, 0.067, 0.07 ).rotation.z = 0.09;
@@ -130,6 +148,7 @@ export function viaduct( lights, detail ) {
 	// Recessed industrial windows and roller shutters catch the coloured lights.
 	for ( const side of [ -1, 1 ] ) {
 		const x = side === 1 ? 9.6 : -8.13;
+		line( x - side * 0.24, -71, x - side * 0.24, 96 );
 		for ( let z = -67; z < 96; z += 9 ) {
 			const floors = 1 + Math.floor( random() * 4 );
 			const h = floors * 3.1 + 4;
@@ -161,6 +180,7 @@ export function viaduct( lights, detail ) {
 				}
 				if ( Math.abs( z ) < 18 ) {
 					const bx = x - side * 0.69, bz = z + d + 1.83;
+					post( bx, bz, 0.074, 'bollard' );
 					box( black, bx, 0.55, bz, 0.072, 1.10, 0.072, cylinder );
 					for ( const y of [ 0.4, 0.68, 0.96 ] ) box( safety, bx, y, bz, 0.074, 0.145, 0.074, cylinder );
 				}
@@ -174,6 +194,8 @@ export function viaduct( lights, detail ) {
 	for ( const [ x, z, rgb ] of [ [ 8.7, 4, [ 0.16, 0.54, 1 ] ], [ -6.79, 4.5, [ 1, 0.235, 0.42 ] ], [ 8, 13, [ 1, 0.035, 0.15 ] ] ] ) {
 		bulb( x, 3.04, z, rgb, 82, 17 );
 	}
+	line( -10, -67, 11, -67 );
+	line( -10, 89.5, 11, 89.5 );
 	// Tall buildings close the end of the road behind the last span.
 	for ( let i = -4; i <= 4; i ++ ) {
 		const x = i * 6.3, h = 8 + random() * 10, z = 92 + random() * 11;
