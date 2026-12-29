@@ -21,3 +21,9 @@ The repository includes the baked scene. Blender and Rust are only needed for re
 Run `npm run build` and `npm run preview` to test the static site. Serve the contents of `dist/` over HTTPS or localhost. The built site includes the engine, WebAssembly, textures and scene packs. Recordings in `target/thaw/`, Blender source files and build caches stay out of the site.
 
 Each demo has an entry at `scenes/<name>/index.html`. Vite discovers these entries at startup. Declare local packs and shared textures in the demo's `bake/assets.js` so development and production use the same URLs.
+
+## Cloudflare Pages
+
+Deploy `main` from the repository root with no framework preset. Set the build command to `npm run build:cloudflare` and the output directory to `dist`. Set `NODE_VERSION=24` and `SKIP_DEPENDENCY_INSTALL=1`. Store `AEZAKMI_READ_TOKEN` as an encrypted secret with read-only Contents access to the private engine repository. Only provide it to trusted builds.
+
+[The Pages script](scripts/build-pages.sh) downloads the engine commit in [aezakmi.rev](aezakmi.rev), installs both lockfiles in a temporary workspace and builds the static site. To update the engine, push the tested engine commit first, run `git -C ../aezakmi rev-parse HEAD > aezakmi.rev` here and commit the pin with the matching demo changes.
