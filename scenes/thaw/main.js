@@ -18,9 +18,6 @@ openThaw( document.querySelector( 'main' ) ).then( app => {
 			onProfile: profile => app.water.setQuality( profile ),
 		} );
 		quality.apply();
-		// Match the water and post-processing targets to the active resolution.
-		// Adaptive quality still chooses the scale on each frame.
-		app.renderer.post.setAttachmentScales( null );
 		sceneEntry( app.nav, () => app.renderer.start( dt => {
 
 			if ( ! document.hidden ) quality.updateFrame();
