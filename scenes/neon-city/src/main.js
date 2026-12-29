@@ -110,7 +110,7 @@ async function start() {
 	const reflectionScene = new Scene().add( structure.clone(), car.reflection );
 	mirror = own( new PlanarReflectionCapture( {
 		scene: reflectionScene, camera, meshRenderer, sceneRenderer, surfaceY: 0, period: 0, cadence: renderer.mainView.cadence,
-		mips: true, layerMask: 1 << LAYERS.OPAQUE, depthStoreOp: 'discard', scale: 0.8, label: 'Road reflections',
+		mips: true, layerMask: 1 << LAYERS.OPAQUE, depthStoreOp: 'discard', scale: 0.46, label: 'Road reflections',
 	} ) );
 	sceneRenderer.addCapture( mirror );
 	road = own( wetAsphaltMaterial( { reflection: mirror, detail, wetness: 0.93, waterLevel: 0.45, dampRoughness: 0.3 } ) );
