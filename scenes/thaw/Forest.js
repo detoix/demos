@@ -1,6 +1,5 @@
 import { CAPTURE } from 'aezakmi/captures';
 import { createForestField, gardenTreeCellHierarchies, installCanopyOcclusion } from '@aezakmi/library/runtime';
-import { detailLimits } from './Cells.js';
 import { standCellSize, treeAsset, spruceType } from './WinterStand.js';
 
 export async function addForest( ctx ) {
@@ -23,7 +22,6 @@ export async function addForest( ctx ) {
 
 	}
 	field.group.traverse( aboveWater );
-	field.setDetailPolicy( detailLimits );
 	scene.add( field.group );
 	signal.addEventListener( 'abort', () => {
 

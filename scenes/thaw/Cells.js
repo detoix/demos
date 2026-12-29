@@ -2,8 +2,6 @@ import { decodeCompiledVertexMesh } from 'aezakmi/geometry';
 import { Sphere, Vector3 } from 'aezakmi/math';
 import { PIXEL_LEVEL_BAND } from 'aezakmi/runtime';
 
-export const detailLimits = { maxPixels: 1080, maxAspect: 16 / 9 };
-
 // The packed spans index a single cell-ordered ID list. The Rust selector
 // checks that these exact bounds match the packed spatial hierarchy.
 export function readCells( pack, name, expectedCount ) {
@@ -44,7 +42,7 @@ export function readCells( pack, name, expectedCount ) {
 export function installCells( { signal }, batch, inventory, range, thresholds ) {
 
 	batch.setInstances( inventory, {
-		...detailLimits, metric: 'pixels', range, epsilon: .1, farMultiplier: .87,
+		metric: 'pixels', range, epsilon: .1, farMultiplier: .87,
 		levelMultiplier: PIXEL_LEVEL_BAND.multiplier,
 		levels: thresholds.map( pixels => ( { threshold: pixels * PIXEL_LEVEL_BAND.threshold } ) ),
 	} );
