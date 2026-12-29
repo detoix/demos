@@ -51,7 +51,7 @@ function addField( ctx, { name, models, parts: clustersPerPlant, plants: brush }
 
 	}
 	const batch = new InstanceBatch( 'Thaw.' + name, kinds, {
-		maxInstances: brush.length, selectionCapacity: inventory.prototypes.length * 2, fade: true, gpu, attributes: { color: 3 },
+		maxInstances: brush.length, fade: true, gpu, attributes: { color: 3 },
 	} );
 	for ( const [ id, { x, y, z, h, light, yaw } ] of brush.entries() ) {
 
