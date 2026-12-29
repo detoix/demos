@@ -1,11 +1,9 @@
 import { assets } from './assets.js';
 import { CAPTURE, createCubemapSpecular } from 'aezakmi/captures';
-import { BufferAttribute, BufferGeometry } from 'aezakmi/geometry';
-import { parseGLB } from 'aezakmi/loaders/gltf';
-import { Color, Quaternion, Vector3 } from 'aezakmi/math';
-import { LAYERS, physical } from 'aezakmi/rendering';
-import { Group, Mesh, StaticBatch } from 'aezakmi/scene';
-import { loadImageTexture, readAsset } from 'aezakmi/webgpu';
+import { LoopOnce } from 'aezakmi/animation';
+import { Color, Vector3 } from 'aezakmi/math';
+import { LAYERS } from 'aezakmi/rendering';
+import { releaseSceneCell, StaticBatch } from 'aezakmi/scene';
 
 // Illuminate the reflector bowls behind the transparent lenses. The opaque
 // parts are visible in both the main view and the road's reflection.
@@ -25,11 +23,11 @@ const bulbs = {
 
 // Batch in the closed pose. Keep each hinge separate and attach its rigid
 // parts in local space so the animation channels retain their pivots.
-function batchParts( root, parts ) {
+function batchParts( root, parts, layer, geometry ) {
 	const hinges = new Set( [ 'Door.L', 'Door.R', 'Windstopper' ].map( name => root.getObjectByName( name ) ) );
-	const byPivot = new Map(), batches = new Map();
+	const byPivot = new Map();
 	for ( const mesh of parts ) {
-		let pivot = mesh.parent;
+		let pivot = mesh;
 		while ( pivot !== root && !hinges.has( pivot ) ) pivot = pivot.parent;
 		if ( !byPivot.has( pivot ) ) byPivot.set( pivot, [] );
 		byPivot.get( pivot ).push( mesh );
@@ -37,87 +35,33 @@ function batchParts( root, parts ) {
 	if ( byPivot.size !== 4 ) throw Error( 'Missing roadster pivot.' );
 	for ( const [ pivot, meshes ] of byPivot ) {
 		const batch = new StaticBatch( { name: pivot.name || 'Chassis', cellSize: 8, originX: -4, originZ: -4 } ).add( ...meshes ).compile();
-		for ( const mesh of meshes ) mesh.removeFromParent();
+		for ( const mesh of meshes ) mesh.layers.disableAll();
 		pivot.attach( batch );
-		batch.traverse( mesh => { if ( mesh.isMesh ) mesh.staticVelocity = pivot === root; } );
-		batches.set( pivot, batch );
-	}
-	return batches;
-}
-
-// Blender's export: rigid meshes in metres, with clear coat, sheen and three colour textures.
-async function load( bytes, gpu, signal ) {
-	const gltf = parseGLB( bytes );
-	const results = await Promise.allSettled( gltf.textures.map( ( { source } ) => {
-		const { bytes, mimeType } = gltf.images[ source ];
-		return loadImageTexture( { gpu, signal, bytes, mimeType, srgb: true, sampler: 'linearRepeat', label: 'Roadster ' + source } );
-	} ) );
-	const failed = results.find( result => result.status === 'rejected' );
-	if ( failed || signal.aborted ) {
-		for ( const { value } of results ) value?.dispose();
-		signal.throwIfAborted();
-		throw failed.reason;
-	}
-	const textures = results.map( result => result.value );
-	const materials = gltf.materials.map( ( { name, alphaMode, doubleSided, pbrMetallicRoughness: pbr, extensions } ) => {
-		const [ r, g, b, opacity ] = pbr.baseColorFactor ?? [ 1, 1, 1, 1 ];
-		const coat = extensions.KHR_materials_clearcoat, sheen = extensions.KHR_materials_sheen;
-		return physical( {
-			name, color: new Color( r, g, b ), opacity, transparent: alphaMode === 'BLEND', side: doubleSided ? 'double' : 'front',
-			map: textures[ pbr.baseColorTexture?.index ], roughness: pbr.roughnessFactor ?? 1, metalness: pbr.metallicFactor ?? 1,
-			clearcoat: coat?.clearcoatFactor ?? 0, clearcoatRoughness: coat?.clearcoatRoughnessFactor ?? 0,
-			sheen: sheen ? 1 : 0, sheenColor: new Color( ...sheen?.sheenColorFactor ?? [ 0, 0, 0 ] ), sheenRoughness: sheen?.sheenRoughnessFactor ?? 0,
+		batch.traverse( mesh => {
+			if ( ! mesh.isMesh ) return;
+			geometry.add( mesh.geometry );
+			mesh.staticVelocity = pivot === root;
+			mesh.layers.set( layer );
 		} );
-	} );
-	const nodes = gltf.nodes.map( ( { name, t, r, s, mesh } ) => {
-		const node = new Group();
-		node.name = name;
-		node.position.fromArray( t ); node.quaternion.fromArray( r ); node.scale.fromArray( s );
-		for ( const { attributes, indices, material } of gltf.meshes[ mesh ] ?? [] ) {
-			const geometry = new BufferGeometry().setIndex( new BufferAttribute( indices, 1 ) );
-			for ( const [ semantic, key ] of [ [ 'POSITION', 'position' ], [ 'NORMAL', 'normal' ], [ 'TEXCOORD_0', 'uv' ] ] ) {
-				if ( attributes[ semantic ] ) geometry.setAttribute( key, new BufferAttribute( attributes[ semantic ].array, attributes[ semantic ].itemSize ) );
-			}
-			const part = new Mesh( geometry, materials[ material ] );
-			part.name = name;
-			node.add( part );
-		}
-		return node;
-	} );
-	gltf.nodes.forEach( ( { children }, i ) => { for ( const child of children ) nodes[ i ].add( nodes[ child ] ); } );
-	const root = new Group();
-	for ( const i of gltf.roots ) root.add( nodes[ i ] );
-	return { root, nodes, textures, materials, clips: gltf.animations };
-}
-
-// Each clip turns one hinge. It runs forward, holds its last pose, and runs back when toggled again.
-function hinge( { duration, channels: [ { node, times, values } ] }, nodes ) {
-	const next = new Quaternion();
-	let time = 0, direction = -1;
-	return {
-		toggle() { direction = -direction; },
-		update( dt ) {
-			const from = time;
-			time = Math.min( duration, Math.max( 0, time + direction * dt ) );
-			if ( time === from ) return false;
-			const key = Math.min( times.length - 2, Math.max( 0, times.findLastIndex( t => t <= time ) ) );
-			nodes[ node ].quaternion.fromArray( values, key * 4 )
-				.slerp( next.fromArray( values, key * 4 + 4 ), ( time - times[ key ] ) / ( times[ key + 1 ] - times[ key ] ) );
-			return true;
-		},
-	};
+	}
 }
 
 export async function roadster( renderer, probe, lights, signal ) {
-	const bytes = await readAsset( assets.model, { signal } );
-	const { root, nodes, textures, materials: finishes, clips } = await load( bytes, renderer.gpu, signal );
-	const hinges = new Map( clips.map( clip => [ clip.name, hinge( clip, nodes ) ] ) );
+	const root = await renderer.assets.loadModel( assets.model, { signal } );
+	const actions = new Map();
+	for ( const clip of root.animations ) {
+		const action = root.mixer.clipAction( clip ).setLoop( LoopOnce, 1 );
+		action.clampWhenFinished = true;
+		action.timeScale = -1;
+		actions.set( clip.name, action );
+	}
 	const local = createCubemapSpecular( { texture: probe.texture, gpu: renderer.gpu, label: 'Paint reflections' } );
 	local.params.set( 'probeMix', 1 );
-	const variants = new Map(), stats = { triangles: 0, reflected: 0, coats: 0, sheen: 0, clips: [ ...hinges.keys() ] };
+	const variants = new Map(), stats = { triangles: 0, reflected: 0, coats: 0, sheen: 0, clips: [ ...actions.keys() ] };
 	const materials = new Set(), full = [], reflected = [];
 	root.traverse( m => {
 		if ( ! m.isMesh ) return;
+		m.name ||= m.parent.name;
 		const base = m.material, coarse = m.name.endsWith( ' reflection' );
 		if ( coarse ) m.name = m.name.slice( 0, - ' reflection'.length );
 		if ( ! base.transparent ) ( coarse ? reflected : full ).push( m );
@@ -155,33 +99,24 @@ export async function roadster( renderer, probe, lights, signal ) {
 		position: new Vector3( side * 0.54, 0.58, -1.84 ), dir: new Vector3( side * 0.09, -0.116, -1 ).normalize(),
 		color: new Color( 1, 0.77, 0.48 ), intensity: 52, range: 19, cosInner: 0.96, cosOuter: 0.79,
 	} );
-	batchParts( root, full );
-	// The road capture sees the reduced body and three moving parts. Each
-	// batch keeps the local transform it received from its original hinge.
-	const reflection = new Group(), pivots = new Map();
-	for ( const [ pivot, batch ] of batchParts( root, reflected ) ) {
-		const mount = new Group();
-		pivot.matrixWorld.decompose( mount.position, mount.quaternion, mount.scale );
-		mount.add( batch );
-		reflection.add( mount );
-		if ( pivot !== root ) pivots.set( pivot, mount );
-	}
+	// The main view and the road see different geometry on the same pivots.
+	const geometry = new Set();
+	batchParts( root, full, LAYERS.OPAQUE, geometry );
+	batchParts( root, reflected, LAYERS.REFLECT_ONLY, geometry );
 	renderer.scene.add( root );
 	return {
-		stats, local, reflection,
-		toggle( name ) { hinges.get( name )?.toggle(); },
-		update( dt ) {
-			let moving = false;
-			for ( const hinge of hinges.values() ) if ( hinge.update( dt ) ) moving = true;
-			if ( moving ) for ( const [ pivot, mount ] of pivots )
-				pivot.matrixWorld.decompose( mount.position, mount.quaternion, mount.scale );
-			return moving;
+		stats, local,
+		toggle( name ) {
+			const action = actions.get( name );
+			if ( ! action ) return;
+			action.timeScale *= -1;
+			action.paused = false;
+			action.play();
 		},
 		dispose() {
-			root.traverse( mesh => mesh.geometry?.dispose() );
-			reflection.traverse( mesh => mesh.geometry?.dispose() );
-			for ( const material of [ ...variants.values(), ...finishes ] ) material.dispose();
-			for ( const texture of textures ) texture.dispose();
+			releaseSceneCell( root );
+			for ( const g of geometry ) g.dispose();
+			for ( const material of variants.values() ) material.dispose();
 			local.params.dispose();
 		},
 	};

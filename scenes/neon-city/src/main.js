@@ -4,7 +4,7 @@ import { CAPTURE, CubeCapture, createCubeSkyPass, PlanarReflectionCapture } from
 import { PlaneGeometry } from 'aezakmi/geometry';
 import { Vector3 } from 'aezakmi/math';
 import { LAYERS, LocalLights } from 'aezakmi/rendering';
-import { Mesh, Scene } from 'aezakmi/scene';
+import { Mesh } from 'aezakmi/scene';
 import credits from '../CREDITS.md?raw';
 import { wetAsphaltMaterial } from '@aezakmi/library/runtime';
 import { makeDetail } from './aggregate.js';
@@ -34,7 +34,6 @@ function frameCamera() {
 function update( dt ) {
 	if ( playing ) pose.drift += dt * Math.PI / 10;
 	frameCamera();
-	if ( car.update( dt ) ) mirror.dirty = true;
 }
 
 function controls() {
@@ -107,10 +106,10 @@ async function start() {
 	// All sources are fixed, including the car lamps. Pack them once.
 	lights.update( camera, 0 );
 	// The two views share the street's geometry and materials.
-	const reflectionScene = new Scene().add( structure.clone(), car.reflection );
+	structure.traverse( mesh => { if ( mesh.isMesh ) mesh.layers.enable( LAYERS.REFLECT_ONLY ); } );
 	mirror = own( new PlanarReflectionCapture( {
-		scene: reflectionScene, camera, meshRenderer, sceneRenderer, surfaceY: 0, period: 0, cadence: renderer.mainView.cadence,
-		mips: true, layerMask: 1 << LAYERS.OPAQUE, depthStoreOp: 'discard', scale: 0.46, label: 'Road reflections',
+		scene, camera, meshRenderer, sceneRenderer, surfaceY: 0, period: 1, cadence: renderer.mainView.cadence,
+		mips: true, layerMask: 1 << LAYERS.REFLECT_ONLY, depthStoreOp: 'discard', scale: 0.46, label: 'Road reflections',
 	} ) );
 	sceneRenderer.addCapture( mirror );
 	road = own( wetAsphaltMaterial( { reflection: mirror, detail, wetness: 0.93, waterLevel: 0.45, dampRoughness: 0.3 } ) );
