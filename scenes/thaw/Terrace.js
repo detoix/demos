@@ -1,6 +1,7 @@
+import { Group } from 'aezakmi/scene';
 import { decodeVisibilityPage, installCompiledGeometryPack, loadCompiledGeometryPack, takePackEntries } from 'aezakmi/geometry';
 import { RIVER_ASSET, gravelSize } from './River.js';
-import { bankMesh } from './Bank.js';
+import { bankError, bankMeshes } from './Bank.js';
 import { floorGrid } from './GroundLayout.js';
 import { uploadDecodedImageTexture } from 'aezakmi/webgpu';
 import { proceduralSurfaceModule, standard } from 'aezakmi/rendering';
@@ -46,9 +47,20 @@ export async function makeTerrace( renderer, signal ) {
 			shade.dispose();
 
 		} );
-		groundMeshes.push( bankMesh( survey, material ) );
+		groundMeshes.push( ...bankMeshes( survey, material ) );
 		installCompiledGeometryPack( groundMeshes, pack );
-		for ( const mesh of groundMeshes ) scene.add( mesh );
+		const bank = new Group();
+		bank.name = 'River bank';
+		for ( const mesh of groundMeshes ) bank.add( mesh );
+		const [ full, capture ] = groundMeshes;
+		full.geometry.computeBoundingSphere();
+		const { center, radius } = full.geometry.boundingSphere;
+		bank.levels = {
+			bounds: [ ...center.toArray(), radius ],
+			levels: [ { group: full }, { group: capture, error: bankError, passes: [ 'reflection', 'refraction' ] } ],
+			lod: { reflection: { fixed: 1 }, refraction: { fixed: 1 } },
+		};
+		scene.add( bank );
 
 	}
 	return { ...readSurvey( survey ), stand, brush, renderer, scene, gpu, pack, riverPack, currentMap, build, groundMeshes, signal };

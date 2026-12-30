@@ -7,7 +7,7 @@ import { bakeWebPTextures, buildGeometryPacks, compileBlenderBatches, encodeVisi
 import { readSurvey } from '../Survey.js';
 import { brushTypes } from '../WithyLayout.js';
 import { floorGrid } from '../GroundLayout.js';
-import { bankMesh } from '../Bank.js';
+import { bankMeshes } from '../Bank.js';
 import { bakeWinter, editingMesh, readPrototypes } from './winter.js';
 import { bakeBrush, buildBrush, shoots } from './brush.js';
 import { buildGrove } from './grove.js';
@@ -82,7 +82,7 @@ for ( let i = 0; i < elevations.length; ++ i ) {
 const terrace = new BufferGeometry().setAttribute( 'position', new Float32BufferAttribute( vertices, 3 ) )
 	.setAttribute( 'melt', new Float32BufferAttribute( cover, 1 ) );
 const vertexMeshes = new Map( [ [ 'terrain/terrace', encodeCompiledVertexMesh( terrace ) ] ] );
-const cellLayouts = new Map(), groups = [ bankMesh( grid ) ];
+const cellLayouts = new Map(), groups = bankMeshes( grid );
 const { waterline, contact, placementCollection } = bakeStones( readSurvey( grid ) );
 await buildGeometryPacks( [ {
 	output: join( scene, 'public/stones.aezp' ), compression: 'gzip', readSource: () => ( { placementCollection } ),
