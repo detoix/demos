@@ -11,7 +11,8 @@ export const shootFields = [
 	{ name: 'grass', parts: 1, forms: [ 'rush', 'weed' ] },
 	{ name: 'brush', parts: 3, forms: [ 'willow', 'leader', 'root' ] },
 ];
-export const shootLevels = [ 173, 68, 0 ];
+// The pose already scales each source by the shoot height.
+export const shootLevels = [ 0, 1 / 173, 1 / 68 ];
 export const shootKey = ( type, part, level ) => 'shoot/' + type + '/' + part + '/' + level;
 
 export function shootGroups( brush ) {

@@ -135,10 +135,8 @@ function checkDraws( { scene, forest, water, renderer } ) {
 			if ( ! spruce ) throw Error( 'No spruce foliage batch tested' );
 			for ( const [ name, row ] of results ) {
 
-				if ( name === 'grove' && row.reflectedFade ) throw Error( 'Unexpected reflection fade for ' + name );
+				if ( row.reflectedFade ) throw Error( 'Unexpected reflection fade for ' + name );
 				if ( row.main < 2 || row.reflection < 2 ) throw Error( 'Missing instanced main or water draws for ' + name );
-				if ( [ 'Thaw.grass', 'Thaw.brush' ].includes( name ) && !( row.fade && row.reflectedFade ) )
-					throw Error( 'Missing LOD transitions for ' + name );
 
 			}
 			// The smaller reflection view can select impostors for every
@@ -208,8 +206,36 @@ function checkHut( { nav, input, update, reset } ) {
 
 }
 
-// Sample the five public sets outside the benchmark so observation cannot
-// affect the counters or disturb the timing probe.
+// Inspect the understory and stone sets separately after the route counters are complete.
+async function checkWithies( { withies, renderer, guide } ) {
+
+	const pending = new Set( Object.keys( withies ) );
+	const water = new Set();
+	for ( let i = 0; i < 32; ++ i ) {
+
+		guide( i / 30 );
+		const requests = [];
+		for ( const [ name, field ] of Object.entries( withies ) ) for ( const view of [ 'main', 'reflection' ] )
+			requests.push( [ name, view, renderer.inspectNextFrame( field, { view, pass: 'colour' } ) ] );
+		renderer.render( 1 / 30 );
+		for ( const [ name, view, work ] of requests ) {
+
+			const { instances, draws, fadingInstances } = await work;
+			if ( view === 'reflection' ) {
+
+				if ( fadingInstances ) throw Error( 'Unexpected reflection fade for ' + name );
+				if ( instances > draws ) water.add( name );
+
+			} else if ( instances > draws && fadingInstances ) pending.delete( name );
+
+		}
+
+	}
+	if ( pending.size || water.size !== Object.keys( withies ).length )
+		throw Error( 'Missing transitions or water draws for withies, pending ' + [ ...pending ] + ', reflected ' + [ ...water ] );
+
+}
+
 async function checkStones( { stones, renderer, guide } ) {
 
 	if ( stones.count !== 31299 )
@@ -270,6 +296,7 @@ export async function measure( container ) {
 	} );
 	draws.verify();
 	await checkStones( app );
+	await checkWithies( app );
 	const rows = samples.map( ( sample, i ) => ( { view: poses[ i ][ 0 ], ...sceneTriangleCounts( sample ) } ) );
 	return { rows, fitted: draws.fitted };
 

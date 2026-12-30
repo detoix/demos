@@ -35,7 +35,7 @@ export async function openThaw( container ) {
 			{ signal, initialTime: defaultTime, initialSunDir: daylight( defaultTime ) } ),
 	] );
 	[ ctx.stones ] = await Promise.all( [ addStones( ctx ), addForest( ctx ), addWood( ctx ) ] );
-	addWithies( ctx );
+	ctx.withies = addWithies( ctx );
 	ctx.build();
 	ctx.water = await addWeather( ctx );
 	renderer.post.haze.density.value = 11;
