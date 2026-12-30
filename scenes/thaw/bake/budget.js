@@ -120,19 +120,19 @@ function checkDraws( { scene, forest, water, renderer } ) {
 		},
 		verify() {
 
-			let peripheral = false;
+			let spruce = false;
 			for ( const { instanceBatch, material } of forest.group.children ) {
 
 				if ( ! instanceBatch ) continue;
 				const [ , type, part ] = instanceBatch.name.split( '.' );
-				if ( ! [ 'leaves', 'leavesDepthPrepass', 'peripheralLeaves' ].includes( part ) ) continue;
+				if ( ! [ 'leaves', 'leavesDepthPrepass' ].includes( part ) ) continue;
 				checkWind( instanceBatch.name, material );
 				if ( material.alphaTest !== ( spruceType( type ) ? needleCutoff : 0 ) )
 					throw Error( 'Incorrect foliage coverage for ' + instanceBatch.name );
-				if ( spruceType( type ) && part === 'peripheralLeaves' ) peripheral = true;
+				if ( spruceType( type ) && part === 'leaves' ) spruce = true;
 
 			}
-			if ( ! peripheral ) throw Error( 'No peripheral spruce batch tested' );
+			if ( ! spruce ) throw Error( 'No spruce foliage batch tested' );
 			for ( const [ name, row ] of results ) {
 
 				if ( row.main < 2 || row.reflection < 2 ) throw Error( 'Missing instanced main or water draws for ' + name );

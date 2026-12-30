@@ -4,9 +4,9 @@ import { savePNG } from '../scenes/thaw/bake/png.js';
 import { winterShoots } from './thaw-shoots.js';
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
-import { readCompiledGeometryPack, writeCompiledGeometryPack } from 'aezakmi/geometry';
-import { decodeVegetationPrototypes, encodeVegetationPrototypes, inflateVegetationPack, readVegetationPrototypePack } from 'aezakmi/world/vegetation';
-import { treeCatalogURL } from '@aezakmi/library/authoring';
+import { writeCompiledGeometryPack } from 'aezakmi/geometry';
+import { encodeVegetationPrototypes, readVegetationPrototypePack } from 'aezakmi/world/vegetation';
+import { buildCatalogTree, treeLevels } from '@aezakmi/library/authoring';
 
 const exporter = new URL( '../../archviz/tools/tree-generator/', import.meta.url );
 const source = new URL( '../../ProcThreeTree/', import.meta.url );
@@ -113,29 +113,10 @@ async function exportSurfaces( recipe, maps ) {
 
 }
 
-function prototype( template, name ) {
-
-	const plant = structuredClone( template );
-	function rename( object, keys ) {
-
-		for ( const key of keys ) if ( object[ key ] )
-			object[ key ] = object[ key ].replace( '/' + template.name + '/', '/' + name + '/' );
-
-	}
-	plant.name = name;
-	rename( plant.meshes, Object.keys( plant.meshes ) );
-	for ( const level of [ ...plant.chain, ...plant.shadowChain ] ) rename( level, [ 'wood', 'twigs', 'foliage' ] );
-	for ( const cluster of plant.clusters ) rename( cluster, [ 'high', 'low' ] );
-	return plant;
-
-}
-
 export async function growTrees() {
 
 	const pkg = JSON.parse( readFileSync( new URL( 'package.json', source ) ) );
 	if ( pkg.version !== '2.26.0' ) throw Error( 'Expected ProcThreeTree 2.26.0' );
-	const catalogue = readCompiledGeometryPack( await inflateVegetationPack( readFileSync( treeCatalogURL ) ) );
-	const { prototypes } = decodeVegetationPrototypes( catalogue.get( record ) );
 	const entries = new Map(), views = {}, plants = [];
 	// The exporter may have an older installed copy. Bind the generator
 	// to the pinned source and the exporter's own Three.js dependency.
@@ -150,14 +131,16 @@ export async function growTrees() {
 	} } );
 	try {
 
-		const { bakePlant } = await import( new URL( 'prototype.mjs', exporter ) );
+		const proc = await import( new URL( 'src/index.js', source ) );
 		for ( const base of species ) for ( let i = 0; i < 4; ++ i ) {
 
 			const tile = plants.length;
 			const { species = base.species, ...growth } = base.forms?.[ i ] ?? base.growth ?? {};
 			const recipe = { ...base, species, growth, source: 'procthreetree', seed: 24613 + tile * 745 };
-			const plant = prototype( prototypes.find( p => p.name === recipe.template ), 'winter-' + tile );
-			await bakePlant( recipe, plant, entries, views );
+			const tree = buildCatalogTree( { proc }, { base: recipe.template, ...recipe, name: 'winter-' + tile } );
+			const plant = tree.prototype;
+			for ( const [ key, data ] of tree.entries ) entries.set( key, data );
+			Object.assign( views, tree.views );
 			plant.maps = winterMaps( winterSpecies[ tile ] );
 			if ( winterSpecies[ tile ] !== winterSpecies[ tile - 1 ] ) await exportSurfaces( recipe, plant.maps );
 			plant.barkUvScale = [ 1, recipe.height < 2 ? 1 : .47 ];
@@ -166,10 +149,6 @@ export async function growTrees() {
 			// displacement for every part of a bare plant, including its impostor.
 			if ( ! recipe.needles ) plant.behavior.wind = {};
 			plant.behavior.thinSpecular = .035;
-			// Detail budgets in projected pixels for the two mesh levels.
-			const limit = tile >= 12 ? 131 : tile >= 8 ? 112 : 118;
-			plant.chain[ 1 ].budget = limit;
-			plant.chain[ 2 ].budget = tile >= 12 ? 59 : tile >= 8 ? 29 : 48;
 			plants.push( plant );
 
 		}
@@ -183,8 +162,15 @@ export async function growTrees() {
 	entries.set( 'garden-forest/mesh-views', new TextEncoder().encode( JSON.stringify( views ) ) );
 	const pack = () => writeCompiledGeometryPack( Array.from( entries, ( [ name, bytes ] ) => ( { name, bytes } ) ) );
 	const { meshes } = readVegetationPrototypePack( pack(), { materializeLeaves: false } );
-	for ( const [ i, plant ] of plants.entries() )
+	for ( const [ i, plant ] of plants.entries() ) {
+
 		await winterShoots( exporter, species[ i >> 2 ], plant, entries, meshes.get( plant.meshes.wood ) );
+		plants[ i ] = treeLevels( plant, entries, views, {
+			coarseScale: 2 / ( i >= 12 ? 131 : i >= 8 ? 112 : 118 ),
+			impostorScale: 2 / ( i >= 12 ? 59 : i >= 8 ? 29 : 48 ),
+		} );
+
+	}
 	entries.set( record, encodeVegetationPrototypes( plants ).bytes );
 	return pack();
 

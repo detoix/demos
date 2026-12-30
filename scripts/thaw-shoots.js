@@ -116,7 +116,6 @@ export async function winterShoots( exporter, recipe, plant, entries, wood ) {
 		shadows.push( leafCardMesh( cards, recipe.shadowCards, Math.sqrt( area.at( -1 ) / area[ recipe.shadowCards ] ) ) );
 
 	}
-	for ( const level of plant.chain ) level.error = Math.max( ...plant.clusters.map( cluster => cluster.error ) );
 	entries.set( plant.meshes.shadowMasked, encodeCompiledVertexMesh( mergeGeometries( shadows ) ) );
 
 }

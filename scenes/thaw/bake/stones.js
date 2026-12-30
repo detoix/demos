@@ -251,7 +251,7 @@ export function bakeStones( { height, toWorld, toRiver, rand, snow } ) {
 	} ) );
 	return {
 		waterline, contact: encodeVisibilityPage( mask, size, size ),
-		placementCollection: { prototypes, cellSize: 4, maxDistance: 43, maxDetailHeight: 1080 },
+		placementCollection: { prototypes, cellSize: 4, maxDistance: 43 },
 	};
 
 }
