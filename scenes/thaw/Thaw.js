@@ -16,7 +16,7 @@ export async function openThaw( container ) {
 
 	const signal = new AbortController().signal;
 	const renderer = new Renderer( { container }, {
-		settings: { skyBackground: false, depthPrepass: false },
+		settings: { skyBackground: false },
 		camera: { fov: 45, near: .045, far: 400 },
 		atmosphere: POLISH_ATMOSPHERE, clouds: false, environment: false, weather: { overcast: true },
 		shadows: { size: 1024, splits: [ 9, 25, 82 ], lightMargin: 38, depthFormat: 'depth16unorm' },
