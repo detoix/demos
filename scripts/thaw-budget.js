@@ -26,7 +26,7 @@ for ( const [ width, height ] of [ [ 1920, 1080 ], [ 720, 1280 ], [ 2560, 1080 ]
 		hut: Math.max( ...rows.filter( r => r.view.startsWith( 'hut/' ) ).map( r => r.main ) ),
 		peak: peak.main, view: peak.view, passPeaks, busiest,
 		fittedMainPeak: fitted.main, fittedReflectionPeak: fitted.reflection,
-		walkFadeFrames: fitted.walkFadeFrames, walkFadePeak: fitted.walkFadePeak,
+		walkChanges: fitted.walkChanges,
 	} );
 	if ( peak.main > 1_000_000 ) console.warn( 'Main view exceeds 1M by', peak.main - 1_000_000, 'triangles at', peak.view );
 
@@ -38,4 +38,4 @@ for ( const view of [ 'main', 'reflection' ] ) for ( const group of [ 'trees', '
 	if ( ! coverage.some( fitted => fitted[ view ][ group ] > 0 ) ) throw Error( 'No fitted ' + group + ' in ' + view );
 
 }
-if ( ! coverage.some( fitted => fitted.walkFadeFrames > 0 ) ) throw Error( 'No mesh-to-impostor fades on the continuous walk' );
+if ( ! coverage.some( fitted => fitted.walkChanges > 0 ) ) throw Error( 'The impostor count never changes on the continuous walk' );

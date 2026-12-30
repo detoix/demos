@@ -32,11 +32,11 @@ function checkDraws( { scene, forest, water, renderer } ) {
 	for ( const mesh of scene.children ) {
 
 		const batch = mesh.instanceBatch;
-		if ( batch?.mesh === mesh ) fields.set( batch.name, [ mesh, batch.fadeMesh ] );
+		if ( batch?.mesh === mesh ) fields.set( batch.name, [ mesh, batch.fadeMesh ].filter( Boolean ) );
 
 	}
 	const results = new Map();
-	const fitted = { main: { trees: 0, shrubs: 0, meshBatch: 0 }, reflection: { trees: 0, shrubs: 0, meshBatch: 0 }, walkFadeFrames: 0, walkFadePeak: 0 };
+	const fitted = { main: { trees: 0, shrubs: 0, meshBatch: 0 }, reflection: { trees: 0, shrubs: 0, meshBatch: 0 }, walkChanges: 0 };
 	for ( const [ name, meshes ] of fields ) {
 
 		for ( const { instanceBatch, material } of meshes ) {
@@ -51,11 +51,12 @@ function checkDraws( { scene, forest, water, renderer } ) {
 				throw Error( 'Expected lit 3D vegetation for ' + instanceBatch.name );
 
 		}
-		const result = { main: 0, reflection: 0, fade: 0, reflectedFade: 0 };
+		const result = { main: 0, reflection: 0 };
+		let lastImpostors;
 		results.set( name, result );
 		function inspect( camera, reflected, walking = false ) {
 
-			let trees = 0, shrubs = 0, meshBatch = 0, meshFades = 0, atlasFades = 0;
+			let trees = 0, shrubs = 0, meshBatch = 0;
 			for ( const mesh of meshes ) {
 
 				const batch = mesh.instanceBatch;
@@ -69,18 +70,14 @@ function checkDraws( { scene, forest, water, renderer } ) {
 				}
 				const model = name === 'grove' && /^Field\.winter-(\d+)\./.exec( batch.name );
 				const atlas = model && batch.name.endsWith( '.impostor' );
-				const key = reflected ? fade ? 'reflectedFade' : 'reflection' : fade ? 'fade' : 'main';
+				const key = reflected ? 'reflection' : 'main';
 				for ( const count of batch.drawCounts( camera, mesh ) ) {
 
-					if ( ! atlas || ! fade ) result[ key ] = Math.max( result[ key ], count );
+					if ( fade && count ) throw Error( 'Unexpected LOD fade in ' + key + ' for ' + name );
+					result[ key ] = Math.max( result[ key ], count );
 					if ( ! model || ! count ) continue;
 					const tile = Number( model[ 1 ] );
-					if ( fade ) {
-
-						if ( atlas ) atlasFades |= 1 << tile;
-						else meshFades |= 1 << tile;
-
-					} else if ( atlas && tile < 12 ) trees += count;
+					if ( atlas && tile < 12 ) trees += count;
 					else if ( atlas && tile < 16 ) shrubs += count;
 					else if ( ! atlas ) meshBatch = Math.max( meshBatch, count );
 
@@ -88,17 +85,15 @@ function checkDraws( { scene, forest, water, renderer } ) {
 
 			}
 			if ( name !== 'grove' ) return;
-			// Count steady draws only. A view change can draw one plant twice.
 			const peak = reflected ? fitted.reflection : fitted.main;
 			peak.trees = Math.max( peak.trees, trees );
 			peak.shrubs = Math.max( peak.shrubs, shrubs );
 			peak.meshBatch = Math.max( peak.meshBatch, meshBatch );
-			// The native main-view counter distinguishes a mesh handoff from
-			// a change of atlas angle. Both channels must draw the same model.
-			if ( walking && forest.metrics.impostorFades > 0 && ( meshFades & atlasFades ) ) {
+			if ( walking && ! reflected ) {
 
-				fitted.walkFadeFrames ++;
-				fitted.walkFadePeak = Math.max( fitted.walkFadePeak, forest.metrics.impostorFades );
+				const total = trees + shrubs;
+				if ( lastImpostors !== undefined && lastImpostors !== total ) fitted.walkChanges ++;
+				lastImpostors = total;
 
 			}
 
@@ -135,15 +130,12 @@ function checkDraws( { scene, forest, water, renderer } ) {
 			if ( ! spruce ) throw Error( 'No spruce foliage batch tested' );
 			for ( const [ name, row ] of results ) {
 
-				if ( row.reflectedFade ) throw Error( 'Unexpected reflection fade for ' + name );
 				if ( row.main < 2 || row.reflection < 2 ) throw Error( 'Missing instanced main or water draws for ' + name );
 
 			}
 			// The smaller reflection view can select impostors for every
 			// tree at once. The walk itself must still instance live geometry.
 			if ( fitted.main.meshBatch < 2 ) throw Error( 'No instanced 3D grove in the main view' );
-			const grove = results.get( 'grove' );
-			if ( ! grove.fade ) throw Error( 'Missing tree cluster transitions' );
 
 		},
 	};
@@ -221,18 +213,19 @@ async function checkWithies( { withies, renderer, guide } ) {
 		for ( const [ name, view, work ] of requests ) {
 
 			const { instances, draws, fadingInstances } = await work;
-			if ( view === 'reflection' ) {
+			if ( fadingInstances ) throw Error( 'Unexpected fade in ' + view + ' for ' + name );
+			if ( instances > draws ) {
 
-				if ( fadingInstances ) throw Error( 'Unexpected reflection fade for ' + name );
-				if ( instances > draws ) water.add( name );
+				if ( view === 'reflection' ) water.add( name );
+				else pending.delete( name );
 
-			} else if ( instances > draws && fadingInstances ) pending.delete( name );
+			}
 
 		}
 
 	}
 	if ( pending.size || water.size !== Object.keys( withies ).length )
-		throw Error( 'Missing transitions or water draws for withies, pending ' + [ ...pending ] + ', reflected ' + [ ...water ] );
+		throw Error( 'Missing instanced main or water draws for withies, pending ' + [ ...pending ] + ', reflected ' + [ ...water ] );
 
 }
 
@@ -250,8 +243,8 @@ async function checkStones( { stones, renderer, guide } ) {
 
 			const { instances, draws, fadingInstances } = await work;
 			if ( draws > 5 * 4 ) throw Error( 'Split stone geometry in ' + view );
-			if ( view === 'reflection' && fadingInstances ) throw Error( 'Unexpected stone fade in reflection' );
-			if ( instances > draws && ( view === 'reflection' || fadingInstances ) ) pending.delete( view );
+			if ( fadingInstances ) throw Error( 'Unexpected stone fade in ' + view );
+			if ( instances > draws ) pending.delete( view );
 
 		}
 
