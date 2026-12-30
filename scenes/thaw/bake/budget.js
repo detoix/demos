@@ -135,6 +135,7 @@ function checkDraws( { scene, forest, water, renderer } ) {
 			if ( ! spruce ) throw Error( 'No spruce foliage batch tested' );
 			for ( const [ name, row ] of results ) {
 
+				if ( name === 'grove' && row.reflectedFade ) throw Error( 'Unexpected reflection fade for ' + name );
 				if ( row.main < 2 || row.reflection < 2 ) throw Error( 'Missing instanced main or water draws for ' + name );
 				if ( [ 'Thaw.grass', 'Thaw.brush' ].includes( name ) && !( row.fade && row.reflectedFade ) )
 					throw Error( 'Missing LOD transitions for ' + name );
@@ -144,7 +145,7 @@ function checkDraws( { scene, forest, water, renderer } ) {
 			// tree at once. The walk itself must still instance live geometry.
 			if ( fitted.main.meshBatch < 2 ) throw Error( 'No instanced 3D grove in the main view' );
 			const grove = results.get( 'grove' );
-			if ( !( grove.fade || grove.reflectedFade ) ) throw Error( 'Missing tree cluster transitions' );
+			if ( ! grove.fade ) throw Error( 'Missing tree cluster transitions' );
 
 		},
 	};
@@ -223,12 +224,13 @@ async function checkStones( { stones, renderer, guide } ) {
 
 			const { instances, draws, fadingInstances } = await work;
 			if ( draws > 5 * 4 ) throw Error( 'Split stone geometry in ' + view );
-			if ( instances > draws && fadingInstances ) pending.delete( view );
+			if ( view === 'reflection' && fadingInstances ) throw Error( 'Unexpected stone fade in reflection' );
+			if ( instances > draws && ( view === 'reflection' || fadingInstances ) ) pending.delete( view );
 
 		}
 
 	}
-	if ( pending.size ) throw Error( 'Missing instanced stone fades in ' + Array.from( pending ).join( ', ' ) );
+	if ( pending.size ) throw Error( 'Missing instanced stone selection in ' + Array.from( pending ).join( ', ' ) );
 
 }
 
