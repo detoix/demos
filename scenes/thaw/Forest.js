@@ -8,7 +8,7 @@ export async function addForest( ctx ) {
 	const field = await createForestField( {
 		gpu, kernel: renderer.kernel, frameBlock: renderer.frameBlock, signal,
 		placements: stand, bakedCellHierarchies: gardenTreeCellHierarchies( pack ),
-		packURL: './' + treeAsset, assetRoot: './', cellSize: standCellSize, invisibleBudget: 1, shadowRange: 78,
+		packURL: './' + treeAsset, assetRoot: './', cellSize: standCellSize, invisibleBudget: 1,
 	} );
 	const canopy = installCanopyOcclusion( renderer.lighting, {
 		trees: field.instances.filter( plant => spruceType( plant.type ) ),
