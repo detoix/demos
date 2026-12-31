@@ -124,7 +124,7 @@ fn skyRadianceWithClouds( ray: vec3f, includeSun: bool ) -> vec3f {
 		optics: {
 			absorption: [ 1.53, .42, .47 ], scattering: [ .056, .20, .158 ],
 			reflectionSoftening: 3.2, reflectionStrength: .86, capillaryStrength: 3.58, roughness: .06,
-			ssr: 0, foamCoverage: .015, foamIntensity: 1.22,
+			foamCoverage: .015, foamIntensity: 1.22,
 		},
 	} );
 	water.material.addEventListener( 'dispose', () => {
